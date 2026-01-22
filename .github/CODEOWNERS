@@ -1,0 +1,16 @@
+# CODEOWNERS
+# Default owners for everything in the repo
+* @AbstergoSweden
+
+# Frontend code
+/src/ @AbstergoSweden
+
+# Electron configuration
+/electron/ @AbstergoSweden
+
+# CI/CD and DevOps
+/.github/ @AbstergoSweden
+
+# Documentation
+/docs/ @AbstergoSweden
+*.md @AbstergoSweden

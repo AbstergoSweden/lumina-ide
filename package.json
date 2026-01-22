@@ -14,9 +14,14 @@
     "build": "tsc && vite build && tsc -p electron/tsconfig.json",
     "dist": "npm run build && electron-builder --mac --publish never",
     "dist:publish": "npm run build && electron-builder --mac --publish always",
-    "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
     "preview": "vite preview",
-    "clean": "rm -rf dist dist-electron release node_modules"
+    "clean": "rm -rf dist dist-electron release node_modules",
+    "prepare": "husky"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
@@ -28,6 +33,9 @@
     "tailwind-merge": "^2.2.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
     "@types/react": "^18.2.64",
     "@types/react-dom": "^18.2.21",
     "@vitejs/plugin-react": "^4.2.1",
@@ -35,10 +43,18 @@
     "concurrently": "^8.2.2",
     "electron": "^29.1.0",
     "electron-builder": "^24.13.3",
+    "eslint": "^9.39.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "husky": "^9.1.7",
+    "jsdom": "^27.4.0",
+    "lint-staged": "^16.2.7",
     "postcss": "^8.4.35",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
+    "typescript-eslint": "^8.53.1",
     "vite": "^5.1.4",
+    "vitest": "^4.0.18",
     "wait-on": "^7.2.0"
   },
   "build": {
