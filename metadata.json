@@ -1,0 +1,5 @@
+{
+  "name": "Lumina IDE",
+  "description": "A local-first, secure, AI-enhanced mini-IDE with file ingestion and client-side tool execution.",
+  "requestFramePermissions": []
+}

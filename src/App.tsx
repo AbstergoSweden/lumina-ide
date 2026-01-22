@@ -1,0 +1,314 @@
+import React, { useState, useEffect } from 'react';
+import { FileNode, Project, AppSettings, ChatMessage, SecurityStatus } from './types';
+import FileTree from './components/FileTree';
+import EditorPane from './components/Editor';
+import { SettingsIcon, ShieldCheckIcon, SendIcon } from './components/Icons';
+import { sendMessage } from './services/llm';
+import { saveEncryptedSettings, loadEncryptedSettings, hasEncryptedSettings, clearLocalData } from './services/db';
+
+const DEFAULT_SETTINGS: AppSettings = {
+  geminiApiKey: '',
+  openaiApiKey: '',
+  openaiBaseUrl: 'https://api.openai.com/v1',
+  openaiModel: 'gpt-4o',
+  veniceApiKey: '', // SECURED: No hardcoded keys
+  veniceModel: 'llama-3.3-70b',
+  activeProvider: 'venice',
+  enableThinking: false,
+  persistenceEnabled: true,
+};
+
+const App: React.FC = () => {
+  const [project, setProject] = useState<Project | null>(null);
+  const [activeFile, setActiveFile] = useState<FileNode | null>(null);
+  const [editorContent, setEditorContent] = useState('');
+  const [isUnsaved, setIsUnsaved] = useState(false);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [showSettings, setShowSettings] = useState(false);
+  
+  // Chat
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [inputMsg, setInputMsg] = useState('');
+  const [isChatLoading, setIsChatLoading] = useState(false);
+
+  // Security
+  const [securityStatus, setSecurityStatus] = useState<SecurityStatus>(SecurityStatus.LOCAL_MEMORY);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showUnlock, setShowUnlock] = useState(false);
+
+  // Initial Load
+  useEffect(() => {
+    const checkStorage = async () => {
+        // Electron Secure Storage Check
+        if (window.electronAPI) {
+            const savedSettings = await window.electronAPI.secureLoad('app-settings');
+            if (savedSettings) {
+                setSettings(JSON.parse(savedSettings));
+                setSecurityStatus(SecurityStatus.KEYCHAIN);
+                return;
+            }
+        }
+
+        // Fallback to IndexedDB check
+        if (await hasEncryptedSettings()) {
+            setShowUnlock(true);
+        }
+    };
+    checkStorage();
+  }, []);
+
+  // Auto-save debounce
+  useEffect(() => {
+    if (!activeFile || !isUnsaved) return;
+    const t = setTimeout(() => {
+      // Immutable update of file content in memory
+      if (activeFile) {
+          activeFile.content = editorContent; 
+      }
+      setIsUnsaved(false);
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [editorContent, activeFile, isUnsaved]);
+
+  const handleDirectoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const fileArray = Array.from(files) as File[];
+    fileArray.sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath));
+
+    const root: FileNode = { id: 'root', name: fileArray[0].webkitRelativePath.split('/')[0], path: '', kind: 'directory', children: [], isOpen: true };
+
+    const buildTree = (file: File) => {
+      const parts = file.webkitRelativePath.split('/');
+      let current = root;
+      for (let i = 1; i < parts.length - 1; i++) {
+        const part = parts[i];
+        let child = current.children?.find(c => c.name === part);
+        if (!child) {
+          child = { id: crypto.randomUUID(), name: part, path: parts.slice(1, i + 1).join('/'), kind: 'directory', children: [] };
+          current.children?.push(child);
+        }
+        current = child;
+      }
+      current.children?.push({ id: crypto.randomUUID(), name: parts[parts.length - 1], path: parts.slice(1).join('/'), kind: 'file', fileHandle: file });
+    };
+
+    fileArray.forEach(buildTree);
+    setProject({ id: crypto.randomUUID(), name: root.name, root, createdAt: Date.now() });
+  };
+
+  const handleFileSelect = async (node: FileNode) => {
+    if (node.kind === 'file') {
+      if (activeFile && activeFile.id !== node.id) {
+         activeFile.content = editorContent; // Save old before switch
+      }
+      if (!node.content && node.fileHandle) {
+        if (node.fileHandle.size > 2000000) {
+            alert("File too large for preview");
+            return;
+        }
+        node.content = await node.fileHandle.text();
+      }
+      setActiveFile(node);
+      setEditorContent(node.content || '');
+      setIsUnsaved(false);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!inputMsg.trim() || isChatLoading) return;
+    const userMsg: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: inputMsg, timestamp: Date.now() };
+    setMessages(p => [...p, userMsg]);
+    setInputMsg('');
+    setIsChatLoading(true);
+
+    try {
+      const response = await sendMessage([...messages, userMsg], settings, project ? project.root : null);
+      setMessages(p => [...p, response]);
+    } catch (e: any) {
+      setMessages(p => [...p, { id: crypto.randomUUID(), role: 'system', content: `Error: ${e.message}`, timestamp: Date.now() }]);
+    } finally {
+      setIsChatLoading(false);
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setShowSettings(false);
+
+    // Electron Path
+    if (window.electronAPI) {
+        try {
+            await window.electronAPI.secureSave('app-settings', JSON.stringify(settings));
+            setSecurityStatus(SecurityStatus.KEYCHAIN);
+            alert("Settings saved to OS Keychain via SafeStorage.");
+        } catch(e) {
+            alert("Failed to save to Keychain.");
+        }
+        return;
+    }
+
+    // Web Path
+    if (settings.persistenceEnabled && passwordInput) {
+      try {
+        await saveEncryptedSettings(settings, passwordInput);
+        setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
+        alert("Settings encrypted and saved to browser storage.");
+      } catch (err) {
+        alert("Failed to save encrypted settings.");
+      }
+    } else {
+      setSecurityStatus(SecurityStatus.LOCAL_MEMORY);
+    }
+  };
+
+  const handleUnlock = async () => {
+      try {
+          const loaded = await loadEncryptedSettings(passwordInput);
+          if (loaded) {
+              setSettings({ ...DEFAULT_SETTINGS, ...loaded, persistenceEnabled: true });
+              setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
+              setShowUnlock(false);
+          } else {
+              alert("Incorrect password.");
+          }
+      } catch(e) {
+          alert("Decryption failed.");
+      }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-surface text-on-surface">
+      {/* HEADER */}
+      <div className="h-14 border-b border-slate-800 flex items-center justify-between px-4 bg-surface/50 backdrop-blur">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center font-bold text-white">L</div>
+          <span className="font-medium text-sm">Lumina IDE</span>
+          {project && <span className="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400">{project.name}</span>}
+        </div>
+        <div className="flex items-center gap-4">
+           <div className={`flex items-center gap-2 px-2 py-1 rounded text-[10px] border ${
+               securityStatus === SecurityStatus.LOCAL_MEMORY ? 'border-red-500/20 text-red-400' : 'border-green-500/20 text-green-400'
+           }`}>
+               <ShieldCheckIcon className="w-3 h-3"/> {securityStatus}
+           </div>
+           <button onClick={() => setShowSettings(true)} className="p-2 hover:bg-slate-800 rounded text-slate-400"><SettingsIcon className="w-4 h-4"/></button>
+        </div>
+      </div>
+
+      {/* CONTENT */}
+      <div className="flex-1 grid grid-cols-12 overflow-hidden">
+        <div className="col-span-2 border-r border-slate-800 bg-surface-variant/30 flex flex-col p-2">
+            {!project ? (
+                <div className="mt-4 px-2">
+                    <label className="block w-full py-2 text-center bg-primary hover:bg-primary-container rounded cursor-pointer text-sm font-medium transition-colors">
+                        Open Folder
+                        <input type="file" className="hidden" multiple onChange={handleDirectoryUpload} {...({ webkitdirectory: "", directory: "" } as any)} />
+                    </label>
+                </div>
+            ) : (
+                <div className="overflow-y-auto flex-1">
+                    <FileTree node={project.root} onSelect={handleFileSelect} selectedId={activeFile?.id} />
+                </div>
+            )}
+        </div>
+
+        <div className="col-span-7 bg-surface flex flex-col relative border-r border-slate-800">
+             {activeFile ? (
+                 <EditorPane fileName={activeFile.name} content={editorContent} onChange={val => { setEditorContent(val); setIsUnsaved(true); }} />
+             ) : (
+                 <div className="flex-1 flex items-center justify-center text-slate-600 text-sm">Select a file</div>
+             )}
+        </div>
+
+        <div className="col-span-3 bg-surface-variant/10 flex flex-col">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {messages.map(m => (
+                    <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                        <div className={`max-w-[90%] p-3 rounded-xl text-sm ${m.role === 'user' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-200'}`}>
+                            {m.content}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-1 capitalize">{m.role}</div>
+                    </div>
+                ))}
+                {isChatLoading && <div className="p-2 text-xs text-slate-500 animate-pulse">Thinking...</div>}
+            </div>
+            <div className="p-4 border-t border-slate-800">
+                <div className="relative">
+                    <textarea 
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-primary resize-none h-20 pr-10"
+                        placeholder="Ask about your code..."
+                        value={inputMsg}
+                        onChange={e => setInputMsg(e.target.value)}
+                        onKeyDown={e => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
+                    />
+                    <button onClick={handleSendMessage} className="absolute bottom-3 right-3 p-1.5 bg-primary rounded-lg text-white"><SendIcon className="w-4 h-4"/></button>
+                </div>
+            </div>
+        </div>
+      </div>
+
+      {/* SETTINGS MODAL */}
+      {showSettings && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50">
+              <div className="bg-surface border border-slate-700 rounded-2xl w-[500px] p-6 shadow-2xl">
+                  <h2 className="text-xl font-bold mb-4">Settings</h2>
+                  <div className="space-y-4">
+                      <div className="grid grid-cols-3 gap-2">
+                          {['venice', 'gemini', 'openai'].map(p => (
+                              <button key={p} onClick={() => setSettings(s => ({...s, activeProvider: p as any}))} 
+                                className={`py-2 rounded capitalize text-sm ${settings.activeProvider === p ? 'bg-primary text-white' : 'bg-slate-800 text-slate-400'}`}>
+                                  {p}
+                              </button>
+                          ))}
+                      </div>
+                      
+                      {settings.activeProvider === 'venice' && (
+                          <input type="password" placeholder="Venice API Key" value={settings.veniceApiKey} 
+                            onChange={e => setSettings(s => ({...s, veniceApiKey: e.target.value}))}
+                            className="w-full bg-slate-900 border-slate-700 rounded p-2 text-sm" />
+                      )}
+                      
+                      {settings.activeProvider === 'gemini' && (
+                          <input type="password" placeholder="Gemini API Key" value={settings.geminiApiKey} 
+                            onChange={e => setSettings(s => ({...s, geminiApiKey: e.target.value}))}
+                            className="w-full bg-slate-900 border-slate-700 rounded p-2 text-sm" />
+                      )}
+
+                      {!window.electronAPI && (
+                          <div className="pt-4 border-t border-slate-800">
+                              <p className="text-xs text-amber-500 mb-2">Web Mode: Encryption requires password.</p>
+                              <input type="checkbox" checked={settings.persistenceEnabled} onChange={e => setSettings(s => ({...s, persistenceEnabled: e.target.checked}))} /> <span className="text-sm">Save Encrypted</span>
+                              {settings.persistenceEnabled && (
+                                  <input type="password" placeholder="Encryption Password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="w-full mt-2 bg-slate-900 border-slate-700 rounded p-2 text-sm" />
+                              )}
+                          </div>
+                      )}
+                  </div>
+                  <div className="flex justify-end gap-2 mt-6">
+                      <button onClick={() => setShowSettings(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
+                      <button onClick={handleSaveSettings} className="px-4 py-2 bg-primary rounded text-sm text-white">Save</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* UNLOCK MODAL */}
+      {showUnlock && (
+          <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[60]">
+               <div className="w-[300px] text-center">
+                   <h2 className="text-xl font-bold mb-4">Unlock Workspace</h2>
+                   <input type="password" placeholder="Enter Password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} 
+                    className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm mb-4" />
+                   <div className="flex gap-2">
+                       <button onClick={() => setShowUnlock(false)} className="flex-1 py-2 text-slate-400 text-sm">Skip</button>
+                       <button onClick={handleUnlock} className="flex-1 py-2 bg-primary text-white rounded text-sm">Unlock</button>
+                   </div>
+               </div>
+          </div>
+      )}
+    </div>
+  );
+};
+
+export default App;
