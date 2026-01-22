@@ -36,7 +36,7 @@ API keys are stored using Electron's `safeStorage` API, which uses:
 
 Keys are encrypted at rest and only accessible to the Lumina IDE process.
 
-```
+```text
 ~/Library/Application Support/Lumina IDE/secure-settings.enc
 ```
 
@@ -54,7 +54,7 @@ This protects against casual inspection but not against sophisticated browser-ba
 
 The app enforces a strict CSP:
 
-```
+```text
 default-src 'self';
 script-src 'self' 'unsafe-eval';  # Required for Monaco Editor
 style-src 'self' 'unsafe-inline'; # Required for styled components
@@ -83,7 +83,7 @@ Monaco Editor requires `eval()` for language features. This is a known limitatio
 
 ## Data Flow
 
-```
+```text
 ┌─────────────┐     ┌──────────────┐     ┌─────────────┐
 │  Renderer   │────>│  IPC Bridge  │────>│    Main     │
 │  (UI/React) │     │  (Preload)   │     │  (Electron) │

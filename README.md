@@ -59,7 +59,7 @@ This starts Vite dev server and Electron with hot reload.
 
 ### Project Structure
 
-```
+```text
 lumina-ide/
 ├── src/                    # React application (renderer)
 │   ├── components/         # UI components

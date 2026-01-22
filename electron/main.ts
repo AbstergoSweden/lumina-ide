@@ -1,10 +1,88 @@
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, shell, Menu } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// --- APPLICATION MENU ---
+const isMac = process.platform === 'darwin';
+
+const menuTemplate: Electron.MenuItemConstructorOptions[] = [
+  ...(isMac ? [{
+    label: 'Lumina IDE',
+    submenu: [
+      { role: 'about' as const },
+      { type: 'separator' as const },
+      { role: 'services' as const },
+      { type: 'separator' as const },
+      { role: 'hide' as const },
+      { role: 'hideOthers' as const },
+      { role: 'unhide' as const },
+      { type: 'separator' as const },
+      { role: 'quit' as const }
+    ]
+  }] : []),
+  {
+    label: 'File',
+    submenu: [
+      isMac ? { role: 'close' as const } : { role: 'quit' as const }
+    ]
+  },
+  {
+    label: 'Edit',
+    submenu: [
+      { role: 'undo' as const },
+      { role: 'redo' as const },
+      { type: 'separator' as const },
+      { role: 'cut' as const },
+      { role: 'copy' as const },
+      { role: 'paste' as const },
+      { role: 'selectAll' as const }
+    ]
+  },
+  {
+    label: 'View',
+    submenu: [
+      { role: 'reload' as const },
+      { role: 'forceReload' as const },
+      { role: 'toggleDevTools' as const },
+      { type: 'separator' as const },
+      { role: 'resetZoom' as const },
+      { role: 'zoomIn' as const },
+      { role: 'zoomOut' as const },
+      { type: 'separator' as const },
+      { role: 'togglefullscreen' as const }
+    ]
+  },
+  {
+    label: 'Window',
+    submenu: [
+      { role: 'minimize' as const },
+      { role: 'zoom' as const },
+      ...(isMac ? [
+        { type: 'separator' as const },
+        { role: 'front' as const },
+        { type: 'separator' as const },
+        { role: 'window' as const }
+      ] : [
+        { role: 'close' as const }
+      ])
+    ]
+  },
+  {
+    role: 'help' as const,
+    submenu: [
+      {
+        label: 'Documentation',
+        click: async () => {
+          await shell.openExternal('https://github.com/AbstergoSweden/lumina-ide');
+        }
+      }
+    ]
+  }
+];
 
 // --- SECURE STORAGE ---
 const USER_DATA_PATH = app.getPath('userData');
@@ -135,6 +213,9 @@ function createWindow() {
 }
 
 // --- APP LIFECYCLE ---
+const menu = Menu.buildFromTemplate(menuTemplate);
+Menu.setApplicationMenu(menu);
+
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {

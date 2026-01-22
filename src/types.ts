@@ -21,7 +21,7 @@ export interface ChatMessage {
   role: 'user' | 'model' | 'assistant' | 'system' | 'tool';
   content: string;
   timestamp: number;
-  tool_calls?: any[];
+  tool_calls?: unknown[];
   tool_call_id?: string;
   name?: string;
 }
@@ -34,7 +34,7 @@ export interface AppSettings {
   veniceApiKey: string;
   veniceModel: string;
   activeProvider: 'gemini' | 'openai' | 'venice';
-  enableThinking: boolean; 
+  enableThinking: boolean;
   persistenceEnabled: boolean;
 }
 
