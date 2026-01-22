@@ -119,7 +119,7 @@ For distribution, you'll need to sign and notarize the app:
 Open Settings (gear icon) to configure:
 
 | Provider | Required | Notes |
-|----------|----------|-------|
+| ---------- | ---------- | ------- |
 | Venice.ai | API Key | Default provider. Get key at [venice.ai](https://venice.ai) |
 | Gemini | API Key | Google AI. Get key at [makersuite.google.com](https://makersuite.google.com) |
 | OpenAI | API Key + Base URL | Works with OpenAI or any compatible API |

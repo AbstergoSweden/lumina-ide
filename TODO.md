@@ -24,7 +24,7 @@ This file tracks known issues, technical debt, and planned improvements for the 
 
 - [ ] **Tabs**: Support multiple open files with tabs.
 - [ ] **Diff View**: Show git diffs or file comparisons.
-- [ ] **Language Detection**: Improve extension-based detection in `Editor.tsx`.
+- [x] **Language Detection**: Improve extension-based detection in `Editor.tsx`.
 - [ ] **Theme Config**: Allow user to pick themes (Monokai, Github Light, etc.).
 
 ### File Explorer
@@ -32,14 +32,14 @@ This file tracks known issues, technical debt, and planned improvements for the 
 - [ ] **File Operations**: Add Create File, Delete, Rename (right-click context menu).
 - [ ] **Drag & Drop**: Allow moving files via drag and drop.
 - [ ] **Icons**: Use a proper icon pack (vscode-icons) for better file type recognition.
-- [ ] **Collapse All**: Button to collapse all folders.
+- [x] **Collapse All**: Button to collapse all folders.
 
 ### AI Integration
 
 - [ ] **Context Selection**: Allow user to explicitly select files to "add to context" rather than just active file.
 - [ ] **History Persistence**: Save chat history to disk (JSON/SQLite) so it persists across reloads.
 - [x] **Thinking Mode UI**: Improve the "Thinking..." indicator (add spinner or progress step).
-- [ ] **Stop Generation**: Add button to abort AI request.
+- [x] **Stop Generation**: Add button to abort AI request.
 
 ### Electron / Native
 

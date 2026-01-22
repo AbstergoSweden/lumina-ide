@@ -9,7 +9,7 @@ Lumina IDE is designed with a **local-first, privacy-focused** architecture. You
 ### In Scope
 
 | Threat | Mitigation |
-|--------|------------|
+| -------- | ------------ |
 | API key theft from disk | Keys encrypted using macOS Keychain (Electron safeStorage) |
 | API key exposure in logs | Keys never logged; masked in UI |
 | Malicious external scripts | No CDN dependencies; CSP blocks inline scripts |
@@ -19,7 +19,7 @@ Lumina IDE is designed with a **local-first, privacy-focused** architecture. You
 ### Out of Scope
 
 | Threat | Reason |
-|--------|--------|
+| -------- | -------- |
 | Physical device access | If attacker has device access, Keychain extraction is possible |
 | Compromised AI provider | We cannot control provider-side security |
 | Malicious project files | Opening untrusted code is inherently risky |

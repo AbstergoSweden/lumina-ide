@@ -30,18 +30,47 @@ const EditorPane: React.FC<EditorPaneProps> = ({ content, fileName, language, on
   };
 
   // Determine language from extension
-  const getLanguage = (name: string) => {
+  const getLanguage = (name: string): string => {
     if (language) return language;
-    if (name.endsWith('.ts') || name.endsWith('.tsx')) return 'typescript';
-    if (name.endsWith('.js') || name.endsWith('.jsx')) return 'javascript';
-    if (name.endsWith('.json')) return 'json';
-    if (name.endsWith('.html')) return 'html';
-    if (name.endsWith('.css')) return 'css';
-    if (name.endsWith('.md')) return 'markdown';
-    if (name.endsWith('.py')) return 'python';
-    if (name.endsWith('.rs')) return 'rust';
-    if (name.endsWith('.go')) return 'go';
-    return 'plaintext';
+
+    const ext = name.split('.').pop()?.toLowerCase() || '';
+    const languageMap: Record<string, string> = {
+      // JavaScript/TypeScript
+      ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript',
+      mjs: 'javascript', cjs: 'javascript',
+      // Web
+      html: 'html', htm: 'html', css: 'css', scss: 'scss', sass: 'scss', less: 'less',
+      // Data
+      json: 'json', yaml: 'yaml', yml: 'yaml', xml: 'xml', toml: 'ini',
+      // Config
+      env: 'ini', ini: 'ini', conf: 'ini', properties: 'ini',
+      // Documentation
+      md: 'markdown', mdx: 'markdown', rst: 'restructuredtext', txt: 'plaintext',
+      // Systems
+      py: 'python', rb: 'ruby', php: 'php', java: 'java', kt: 'kotlin', kts: 'kotlin',
+      scala: 'scala', clj: 'clojure', cljs: 'clojure',
+      // Low-level
+      c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cc: 'cpp', cxx: 'cpp',
+      rs: 'rust', go: 'go', swift: 'swift', m: 'objective-c', mm: 'objective-c',
+      // Shell
+      sh: 'shell', bash: 'shell', zsh: 'shell', fish: 'shell', ps1: 'powershell',
+      // Build
+      dockerfile: 'dockerfile', makefile: 'makefile', cmake: 'cmake',
+      // SQL
+      sql: 'sql', mysql: 'sql', pgsql: 'pgsql',
+      // Misc
+      graphql: 'graphql', gql: 'graphql', vue: 'vue', svelte: 'svelte',
+      prisma: 'prisma', tf: 'hcl', hcl: 'hcl',
+    };
+
+    // Handle special filenames
+    const filename = name.toLowerCase();
+    if (filename === 'dockerfile') return 'dockerfile';
+    if (filename === 'makefile') return 'makefile';
+    if (filename.startsWith('.env')) return 'ini';
+    if (filename === '.gitignore' || filename === '.dockerignore') return 'ini';
+
+    return languageMap[ext] || 'plaintext';
   };
 
   return (
