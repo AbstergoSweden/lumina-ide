@@ -91,7 +91,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "YOUR_GITHUB_USER",
+      "owner": "AbstergoSweden",
       "repo": "lumina-ide",
       "private": true
     }

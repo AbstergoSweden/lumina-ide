@@ -11,10 +11,10 @@ cask "lumina-ide" do
   sha256 "REPLACE_WITH_SHA256_OF_DMG"
   
   # Update this URL to match your GitHub releases
-  url "https://github.com/YOUR_GITHUB_USER/lumina-ide/releases/download/v#{version}/Lumina.IDE-#{version}-mac-universal.dmg"
+  url "https://github.com/AbstergoSweden/lumina-ide/releases/download/v#{version}/Lumina.IDE-#{version}-mac-universal.dmg"
   name "Lumina IDE"
   desc "Local-first, secure, AI-enhanced mini-IDE"
-  homepage "https://github.com/YOUR_GITHUB_USER/lumina-ide"
+  homepage "https://github.com/AbstergoSweden/lumina-ide"
 
   # Require macOS 11.0 or later
   depends_on macos: ">= :big_sur"
