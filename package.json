@@ -1,9 +1,31 @@
 {
   "name": "lumina-ide",
   "version": "1.0.0",
-  "description": "A local-first, secure, AI-enhanced mini-IDE.",
-  "author": "Lumina Team",
+  "description": "Next-generation local-first AI IDE built for privacy and performance.",
+  "author": {
+    "name": "Lumina Team",
+    "email": "opensource@lumina.dev",
+    "url": "https://lumina.dev"
+  },
   "license": "MIT",
+  "keywords": [
+    "ide",
+    "ai",
+    "local-first",
+    "electron",
+    "react",
+    "typescript",
+    "gemini",
+    "privacy"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbstergoSweden/lumina-ide.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AbstergoSweden/lumina-ide/issues"
+  },
+  "homepage": "https://github.com/AbstergoSweden/lumina-ide#readme",
   "private": true,
   "main": "dist-electron/main.js",
   "type": "module",

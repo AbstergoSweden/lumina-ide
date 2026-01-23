@@ -1,56 +1,49 @@
 # Contributing to Lumina IDE
 
-Thank you for your interest in contributing! This document provides guidelines for contributing to Lumina IDE.
+First off, thank you for considering contributing to Lumina IDE! It's people like you that make tools like this possible.
 
-## Development Setup
+## 🤝 Code of Conduct
 
-1. **Fork and clone** the repository
-2. **Install dependencies**:
+By participating in this project, you are expected to uphold our Code of Conduct (standard Contributor Covenant). Please be respectful and inclusive.
 
-   ```bash
-   npm install
-   ```
+## 🛠️ How Can I Contribute?
 
-3. **Run in development mode**:
+### Reporting Bugs
 
-   ```bash
-   npm run dev
-   ```
+- **Ensure the bug was not already reported** by searching on GitHub under [Issues](https://github.com/AbstergoSweden/lumina-ide/issues).
+- If you're unable to find an open issue addressing the problem, [open a new one](https://github.com/AbstergoSweden/lumina-ide/issues/new). Be sure to include a **title and clear description**, as many relevant information as possible, and a **code sample** or an **executable test case** demonstrating the expected behavior that is not occurring.
 
-## Workflow
+### Suggesting Enhancements
 
-1. Create a feature branch: `git checkout -b feature/your-feature`
-2. Make your changes
-3. Run tests: `npm test`
-4. Run linting: `npm run lint`
-5. Commit using [Conventional Commits](https://conventionalcommits.org):
-   - `feat:` New feature
-   - `fix:` Bug fix
-   - `docs:` Documentation
-   - `test:` Tests
-   - `chore:` Maintenance
-6. Push and create a Pull Request
+- Open a new issue with the **Feature Request** template.
+- Explain **why** this enhancement would be useful to most Lumina IDE users.
 
-## Code Standards
+### Pull Requests
 
-- **TypeScript**: All code must be typed
-- **React**: Use functional components and hooks
-- **Testing**: Add tests for new features
-- **Linting**: Code must pass ESLint
+1. **Fork** the repo and create your branch from `main`.
+2. If you've added code that should be tested, add tests.
+3. If you've changed APIs, update the documentation.
+4. Ensure the test suite passes (`npm run preflight`).
+5. Make sure your code lints (`npm run lint`).
+6. Issue that pull request!
 
-## Pull Request Guidelines
+## 💻 Development Workflow
 
-- Keep PRs focused and small
-- Update documentation for user-facing changes
-- Add tests for bug fixes (regression tests)
-- Ensure CI passes before requesting review
+```bash
+# Install deps
+npm install
 
-## Reporting Issues
+# Run dev mode
+npm run dev
 
-- Use the issue templates
-- Include reproduction steps
-- Include environment details (OS, Node version)
+# Run full quality check (Test + Lint + Build)
+npm run preflight
+```
 
-## License
+## 🎨 Style Guide
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+- **TypeScript**: Strict mode enabled. No `any`.
+- **Formatting**: Prettier is standard.
+- **Commits**: Follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat: add new tool`, `fix: crash on load`).
+
+Thank you for your contributions!
