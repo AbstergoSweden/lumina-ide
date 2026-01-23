@@ -49,7 +49,7 @@ This file tracks known issues, technical debt, and planned improvements for the 
 
 ## 🟢 Refactoring / Technical Debt
 
-- [ ] **State Management**: `App.tsx` giant component refactor. Move state to Context or Zustand.
+- [x] **State Management**: `App.tsx` giant component refactor. Move state to Context or Zustand (Hooks).
 - [ ] **Crypto**: `db.ts` uses direct `window.crypto`. Abstract into a `CryptoService` class.
 - [ ] **LLM Service**: `llm.ts` is growing large. Split providers (Gemini, OpenAI, Venice) into separate strategies.
 - [ ] **CSS Variables**: Normalize colors in `index.css` vs `tailwind.config.js`.

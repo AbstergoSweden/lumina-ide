@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { FileNode, Project, AppSettings, ChatMessage, SecurityStatus, ContextMenuState } from './types';
+import React from 'react';
+import { FileNode } from './types';
 import FileTree from './components/FileTree';
 import EditorPane from './components/Editor';
 import Modal from './components/Modal';
@@ -7,288 +7,49 @@ import Spinner from './components/Spinner';
 import ContextMenu from './components/ContextMenu';
 import { SettingsIcon, ShieldCheckIcon, SendIcon } from './components/Icons';
 import StopIcon from './components/StopIcon';
-import { sendMessage } from './services/llm';
-import { saveEncryptedSettings, loadEncryptedSettings, hasEncryptedSettings } from './services/db';
 
-const DEFAULT_SETTINGS: AppSettings = {
-  geminiApiKey: '',
-  openaiApiKey: '',
-  openaiBaseUrl: 'https://api.openai.com/v1',
-  openaiModel: 'gpt-4o',
-  veniceApiKey: '', // SECURED: No hardcoded keys
-  veniceModel: 'llama-3.3-70b',
-  activeProvider: 'venice',
-  enableThinking: false,
-  persistenceEnabled: true,
-};
+// Hooks
+import { useSettings } from './hooks/useSettings';
+import { useChat } from './hooks/useChat';
+import { useProject } from './hooks/useProject';
+import { useFileOperations } from './hooks/useFileOperations';
 
 const App: React.FC = () => {
-  const [project, setProject] = useState<Project | null>(null);
-  const [activeFile, setActiveFile] = useState<FileNode | null>(null);
-  const [editorContent, setEditorContent] = useState('');
-  const [isUnsaved, setIsUnsaved] = useState(false);
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [showSettings, setShowSettings] = useState(false);
+  // 1. Settings & Security
+  const {
+    settings, setSettings, securityStatus,
+    showSettings, setShowSettings,
+    showUnlock, setShowUnlock,
+    passwordInput, setPasswordInput,
+    handleSaveSettings, handleUnlock
+  } = useSettings();
 
-  // Chat
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputMsg, setInputMsg] = useState('');
-  const [isChatLoading, setIsChatLoading] = useState(false);
-  const abortControllerRef = useRef<AbortController | null>(null);
+  // 2. Project & Files
+  const {
+    project, setProject,
+    activeFile,
+    editorContent, setEditorContent,
+    isUnsaved, setIsUnsaved,
+    handleDirectoryUpload, handleFileSelect
+  } = useProject('');
 
-  // Security
-  const [securityStatus, setSecurityStatus] = useState<SecurityStatus>(SecurityStatus.LOCAL_MEMORY);
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showUnlock, setShowUnlock] = useState(false);
+  // 3. Chat
+  const {
+    messages, inputMsg, setInputMsg, isChatLoading,
+    handleSendMessage, handleStopGeneration
+  } = useChat(settings, project);
 
-  // File Operations
-  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [showNewFileModal, setShowNewFileModal] = useState(false);
-  const [showNewFolderModal, setShowNewFolderModal] = useState(false);
-  const [showRenameModal, setShowRenameModal] = useState(false);
-  const [newFileName, setNewFileName] = useState('');
-  const [renameInput, setRenameInput] = useState('');
-
-  // Initial Load
-  useEffect(() => {
-    const checkStorage = async () => {
-      // Electron Secure Storage Check
-      if (window.electronAPI) {
-        const savedSettings = await window.electronAPI.secureLoad('app-settings');
-        if (savedSettings) {
-          setSettings(JSON.parse(savedSettings));
-          setSecurityStatus(SecurityStatus.KEYCHAIN);
-          return;
-        }
-      }
-
-      // Fallback to IndexedDB check
-      if (await hasEncryptedSettings()) {
-        setShowUnlock(true);
-      }
-    };
-    checkStorage();
-  }, []);
-
-  // Auto-save debounce
-  useEffect(() => {
-    if (!activeFile || !isUnsaved) return;
-    const t = setTimeout(() => {
-      // Immutable update of file content in memory
-      if (activeFile) {
-        activeFile.content = editorContent;
-      }
-      setIsUnsaved(false);
-    }, 1000);
-    return () => clearTimeout(t);
-  }, [editorContent, activeFile, isUnsaved]);
-
-  const handleDirectoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const fileArray = Array.from(files) as File[];
-    fileArray.sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath));
-
-    const root: FileNode = { id: 'root', name: fileArray[0].webkitRelativePath.split('/')[0], path: '', kind: 'directory', children: [], isOpen: true };
-
-    const buildTree = (file: File) => {
-      const parts = file.webkitRelativePath.split('/');
-      let current = root;
-      for (let i = 1; i < parts.length - 1; i++) {
-        const part = parts[i];
-        let child = current.children?.find(c => c.name === part);
-        if (!child) {
-          child = { id: crypto.randomUUID(), name: part, path: parts.slice(1, i + 1).join('/'), kind: 'directory', children: [] };
-          current.children?.push(child);
-        }
-        current = child;
-      }
-      current.children?.push({ id: crypto.randomUUID(), name: parts[parts.length - 1], path: parts.slice(1).join('/'), kind: 'file', fileHandle: file });
-    };
-
-    fileArray.forEach(buildTree);
-    setProject({ id: crypto.randomUUID(), name: root.name, root, createdAt: Date.now() });
-  };
-
-  const handleFileSelect = async (node: FileNode) => {
-    if (node.kind === 'file') {
-      if (activeFile && activeFile.id !== node.id) {
-        activeFile.content = editorContent; // Save old before switch
-      }
-      if (!node.content && node.fileHandle) {
-        // Large file handling - 2MB limit
-        const MAX_SIZE = 2 * 1024 * 1024;
-        if (node.fileHandle.size > MAX_SIZE) {
-          try {
-            const slice = node.fileHandle.slice(0, MAX_SIZE);
-            const text = await slice.text();
-            node.content = text + '\n\n/* [LUMINA: FILE TRUNCATED - TOO LARGE FOR PREVIEW] */';
-          } catch (e) {
-            alert(`Error reading large file: ${e}`);
-            return;
-          }
-        } else {
-          node.content = await node.fileHandle.text();
-        }
-      }
-      setActiveFile(node);
-      setEditorContent(node.content || '');
-      setIsUnsaved(false);
-    }
-  };
-
-  const handleSendMessage = async () => {
-    if (!inputMsg.trim() || isChatLoading) return;
-    const userMsg: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: inputMsg, timestamp: Date.now() };
-    setMessages(p => [...p, userMsg]);
-    setInputMsg('');
-    setIsChatLoading(true);
-
-    // Create abort controller for this request
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    try {
-      const response = await sendMessage([...messages, userMsg], settings, project ? project.root : null);
-      setMessages(p => [...p, response]);
-    } catch (e: unknown) {
-      const errorMessage = e instanceof Error ? e.message : String(e);
-      setMessages(p => [...p, { id: crypto.randomUUID(), role: 'system', content: `Error: ${errorMessage}`, timestamp: Date.now() }]);
-    } finally {
-      setIsChatLoading(false);
-      abortControllerRef.current = null;
-    }
-  };
-
-  const handleStopGeneration = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-      setIsChatLoading(false);
-      setMessages(p => [...p, { id: crypto.randomUUID(), role: 'system', content: 'Generation stopped by user.', timestamp: Date.now() }]);
-    }
-  };
-
-  // --- FILE OPERATIONS HANDLERS ---
-  const handleCreateFile = async () => {
-    if (!project || !contextMenu || !newFileName) return;
-    const parentPath = contextMenu.node.kind === 'directory' ? contextMenu.node.path : contextMenu.node.path.split('/').slice(0, -1).join('/');
-    const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
-
-    // Optimistic update or reload
-    if (window.electronAPI?.files) {
-      const result = await window.electronAPI.files.createFile(`${project.root.path}/${fullPath}`.replace('//', '/'));
-      if (!result.success) {
-        alert(`Failed to create file: ${result.error}`);
-      }
-    }
-    setShowNewFileModal(false);
-    setNewFileName('');
-    setContextMenu(null);
-  };
-
-  const handleCreateFolder = async () => {
-    if (!project || !contextMenu || !newFileName) return;
-    const parentPath = contextMenu.node.kind === 'directory' ? contextMenu.node.path : contextMenu.node.path.split('/').slice(0, -1).join('/');
-    const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
-
-    if (window.electronAPI?.files) {
-      await window.electronAPI.files.createDirectory(`${project.root.path}/${fullPath}`.replace('//', '/'));
-    }
-    setShowNewFolderModal(false);
-    setNewFileName('');
-    setContextMenu(null);
-  };
-
-  const handleDeleteFile = async () => {
-    if (!project || !contextMenu) return;
-    if (!confirm(`Are you sure you want to delete ${contextMenu.node.name}?`)) return;
-
-    if (window.electronAPI?.files) {
-      await window.electronAPI.files.delete(`${project.root.path}/${contextMenu.node.path}`.replace('//', '/'));
-    }
-    setContextMenu(null);
-  };
-
-  const handleRename = async () => {
-    if (!project || !contextMenu || !renameInput) return;
-    const parentPath = contextMenu.node.path.split('/').slice(0, -1).join('/');
-    const newPath = parentPath ? `${parentPath}/${renameInput}` : renameInput;
-
-    if (window.electronAPI?.files) {
-      await window.electronAPI.files.rename(
-        `${project.root.path}/${contextMenu.node.path}`.replace('//', '/'),
-        `${project.root.path}/${newPath}`.replace('//', '/')
-      );
-    }
-    setShowRenameModal(false);
-    setRenameInput('');
-    setContextMenu(null);
-  };
-
-  const handleMove = async (srcPath: string, destPath: string) => {
-    if (!project) return;
-    const fileName = srcPath.split('/').pop();
-    if (!fileName) return;
-
-    // destPath is the directory we dropped into
-    const newPath = `${destPath}/${fileName}`;
-
-    if (window.electronAPI?.files) {
-      const result = await window.electronAPI.files.rename(
-        `${project.root.path}/${srcPath}`.replace('//', '/'),
-        `${project.root.path}/${newPath}`.replace('//', '/')
-      );
-      if (!result.success) {
-        alert(`Failed to move file: ${result.error}`);
-      }
-    }
-  };
-
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setShowSettings(false);
-
-    // Electron Path
-    if (window.electronAPI) {
-      try {
-        await window.electronAPI.secureSave('app-settings', JSON.stringify(settings));
-        setSecurityStatus(SecurityStatus.KEYCHAIN);
-        alert("Settings saved to OS Keychain via SafeStorage.");
-      } catch (_e) {
-        alert("Failed to save to Keychain.");
-      }
-      return;
-    }
-
-    // Web Path
-    if (settings.persistenceEnabled && passwordInput) {
-      try {
-        await saveEncryptedSettings(settings, passwordInput);
-        setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
-        alert("Settings encrypted and saved to browser storage.");
-      } catch (_err) {
-        alert("Failed to save encrypted settings.");
-      }
-    } else {
-      setSecurityStatus(SecurityStatus.LOCAL_MEMORY);
-    }
-  };
-
-  const handleUnlock = async () => {
-    try {
-      const loaded = await loadEncryptedSettings(passwordInput);
-      if (loaded) {
-        setSettings({ ...DEFAULT_SETTINGS, ...loaded, persistenceEnabled: true });
-        setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
-        setShowUnlock(false);
-      } else {
-        alert("Incorrect password.");
-      }
-    } catch (_e) {
-      alert("Decryption failed.");
-    }
-  };
+  // 4. File Operations
+  const {
+    contextMenu, setContextMenu,
+    showNewFileModal, setShowNewFileModal,
+    showNewFolderModal, setShowNewFolderModal,
+    showRenameModal, setShowRenameModal,
+    newFileName, setNewFileName,
+    renameInput, setRenameInput,
+    handleCreateFile, handleCreateFolder,
+    handleDeleteFile, handleRename, handleMove
+  } = useFileOperations(project, setProject);
 
   return (
     <div className="flex flex-col h-full bg-surface text-on-surface">
@@ -300,8 +61,7 @@ const App: React.FC = () => {
           {project && <span className="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400">{project.name}</span>}
         </div>
         <div className="flex items-center gap-4">
-          <div className={`flex items-center gap-2 px-2 py-1 rounded text-[10px] border ${securityStatus === SecurityStatus.LOCAL_MEMORY ? 'border-red-500/20 text-red-400' : 'border-green-500/20 text-green-400'
-            }`}>
+          <div className={`flex items-center gap-2 px-2 py-1 rounded text-[10px] border ${securityStatus === 'LOCAL MEMORY' ? 'border-red-500/20 text-red-400' : 'border-green-500/20 text-green-400'}`}>
             <ShieldCheckIcon className="w-3 h-3" /> {securityStatus}
           </div>
           <button onClick={() => setShowSettings(true)} className="p-2 hover:bg-slate-800 rounded text-slate-400"><SettingsIcon className="w-4 h-4" /></button>
@@ -318,7 +78,6 @@ const App: React.FC = () => {
                 <input type="file" className="hidden" multiple onChange={handleDirectoryUpload} webkitdirectory="" directory="" />
               </label>
             </div>
-
           ) : (
             <div className="flex flex-col flex-1 overflow-hidden relative">
               <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-800/50">
@@ -326,7 +85,6 @@ const App: React.FC = () => {
                 <div className="flex gap-1">
                   <button
                     onClick={() => {
-                      /* Create file logic reuse */
                       setContextMenu({ x: 0, y: 0, node: project.root });
                       setShowNewFileModal(true);
                     }}
@@ -372,136 +130,194 @@ const App: React.FC = () => {
           )}
         </div>
 
-        <div className="col-span-7 bg-surface flex flex-col relative border-r border-slate-800">
+        {/* EDITOR */}
+        <div className="col-span-7 flex flex-col bg-surface overflow-hidden relative">
           {activeFile ? (
-            <EditorPane fileName={activeFile.name} content={editorContent} onChange={val => { setEditorContent(val); setIsUnsaved(true); }} />
+            <div className="flex-1 flex flex-col min-h-0">
+              <div className="h-9 border-b border-slate-800 flex items-center px-4 bg-surface-variant/10">
+                <span className="text-xs text-slate-400 font-mono">{activeFile.path}</span>
+                {isUnsaved && <span className="ml-2 w-2 h-2 rounded-full bg-primary" />}
+              </div>
+              <div className="flex-1 relative">
+                <EditorPane
+                  content={editorContent}
+                  onChange={(val) => {
+                    setEditorContent(val || '');
+                    setIsUnsaved(true);
+                  }}
+                  language={activeFile.name.split('.').pop() || 'typescript'}
+                />
+              </div>
+            </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-slate-600 text-sm">Select a file</div>
+            <div className="flex-1 flex items-center justify-center text-slate-600">
+              <div className="text-center">
+                <p className="mb-2">Select a file to edit</p>
+                <div className="text-sm opacity-50">⌘O to open file</div>
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="col-span-3 bg-surface-variant/10 flex flex-col">
+        {/* CHAT */}
+        <div className="col-span-3 border-l border-slate-800 bg-surface-variant/30 flex flex-col">
+          <div className="h-9 border-b border-slate-800 flex items-center px-4 bg-surface-variant/10 justify-between">
+            <span className="text-xs font-bold text-slate-400">GEMINI ASSISTANT</span>
+            {isChatLoading && (
+              <button onClick={handleStopGeneration} title="Stop Generation" className="text-red-400 hover:text-red-300">
+                <StopIcon className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.map(m => (
               <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                <div className={`max-w-[90%] p-3 rounded-xl text-sm ${m.role === 'user' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-200'}`}>
-                  {m.content}
+                <div className={`max-w-[90%] p-3 rounded-lg text-sm ${m.role === 'user' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-200'
+                  }`}>
+                  {m.role === 'user' ? m.content : (
+                    <div className="prose prose-invert prose-xs" dangerouslySetInnerHTML={{ __html: m.content }} />
+                  )}
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1 capitalize">{m.role}</div>
               </div>
             ))}
             {isChatLoading && (
-              <div className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl">
-                <div className="flex items-center gap-2">
-                  <Spinner size="sm" className="text-primary" />
-                  <span className="text-xs text-slate-400">Thinking...</span>
-                </div>
-                <button
-                  onClick={handleStopGeneration}
-                  className="p-1.5 bg-red-500/20 hover:bg-red-500/30 rounded-lg text-red-400 transition-colors"
-                  title="Stop generation"
-                  aria-label="Stop generation"
-                >
-                  <StopIcon className="w-3.5 h-3.5" />
-                </button>
+              <div className="flex justify-center py-2">
+                <Spinner />
               </div>
             )}
           </div>
-          <div className="p-4 border-t border-slate-800">
+          <div className="p-3 border-t border-slate-800 bg-surface">
             <div className="relative">
               <textarea
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-primary resize-none h-20 pr-10"
-                placeholder="Ask about your code..."
                 value={inputMsg}
                 onChange={e => setInputMsg(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                placeholder="Ask Gemini..."
+                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 pr-10 text-sm focus:outline-none focus:border-primary resize-none h-24"
               />
-              <button onClick={handleSendMessage} className="absolute bottom-3 right-3 p-1.5 bg-primary rounded-lg text-white"><SendIcon className="w-4 h-4" /></button>
+              <button
+                onClick={handleSendMessage}
+                disabled={isChatLoading || !inputMsg.trim()}
+                className="absolute right-2 bottom-2 p-1.5 bg-primary text-white rounded-md hover:bg-primary-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <SendIcon className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
       </div>
 
       {/* SETTINGS MODAL */}
-      <Modal
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
-        title="Settings"
-        description="Configure AI provider and API keys"
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Select AI provider">
-            {['venice', 'gemini', 'openai'].map(p => (
-              <button
-                key={p}
-                onClick={() => setSettings(s => ({ ...s, activeProvider: p as AppSettings['activeProvider'] }))}
-                aria-pressed={settings.activeProvider === p}
-                className={`py-2 rounded capitalize text-sm ${settings.activeProvider === p ? 'bg-primary text-white' : 'bg-slate-800 text-slate-400'}`}
-              >
-                {p}
-              </button>
-            ))}
+      <Modal isOpen={showSettings} onClose={() => setShowSettings(false)} title="Settings">
+        <form onSubmit={handleSaveSettings} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Active Provider</label>
+            <select
+              className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-slate-300"
+              value={settings.activeProvider}
+              onChange={e => setSettings({ ...settings, activeProvider: e.target.value as AppSettings['activeProvider'] })}
+            >
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="venice">Venice.ai</option>
+            </select>
           </div>
-
-          {settings.activeProvider === 'venice' && (
-            <div>
-              <label htmlFor="venice-key" className="sr-only">Venice API Key</label>
-              <input
-                id="venice-key"
-                type="password"
-                placeholder="Venice API Key"
-                value={settings.veniceApiKey}
-                onChange={e => setSettings(s => ({ ...s, veniceApiKey: e.target.value }))}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
-              />
-            </div>
-          )}
-
           {settings.activeProvider === 'gemini' && (
             <div>
-              <label htmlFor="gemini-key" className="sr-only">Gemini API Key</label>
+              <label className="block text-xs font-medium text-slate-400 mb-1">Gemini API Key</label>
               <input
-                id="gemini-key"
                 type="password"
-                placeholder="Gemini API Key"
-                value={settings.geminiApiKey}
-                onChange={e => setSettings(s => ({ ...s, geminiApiKey: e.target.value }))}
                 className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                value={settings.geminiApiKey}
+                onChange={e => setSettings({ ...settings, geminiApiKey: e.target.value })}
               />
             </div>
           )}
-
+          {settings.activeProvider === 'openai' && (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">OpenAI API Key</label>
+                <input
+                  type="password"
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                  value={settings.openaiApiKey}
+                  onChange={e => setSettings({ ...settings, openaiApiKey: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">OpenAI Base URL</label>
+                <input
+                  type="text"
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                  value={settings.openaiBaseUrl}
+                  onChange={e => setSettings({ ...settings, openaiBaseUrl: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">OpenAI Model</label>
+                <input
+                  type="text"
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                  value={settings.openaiModel}
+                  onChange={e => setSettings({ ...settings, openaiModel: e.target.value })}
+                />
+              </div>
+            </>
+          )}
+          {settings.activeProvider === 'venice' && (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">Venice API Key</label>
+                <input
+                  type="password"
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                  value={settings.veniceApiKey}
+                  onChange={e => setSettings({ ...settings, veniceApiKey: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1">Venice Model</label>
+                <input
+                  type="text"
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
+                  value={settings.veniceModel}
+                  onChange={e => setSettings({ ...settings, veniceModel: e.target.value })}
+                />
+              </div>
+            </>
+          )}
+          <div className="pt-4 border-t border-slate-800">
+            <label className="flex items-center gap-2 text-sm text-slate-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.enableThinking}
+                onChange={e => setSettings({ ...settings, enableThinking: e.target.checked })}
+              />
+              Enable Thinking (LLM will generate thought process)
+            </label>
+          </div>
           {!window.electronAPI && (
             <div className="pt-4 border-t border-slate-800">
-              <p className="text-xs text-amber-500 mb-2">Web Mode: Encryption requires password.</p>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-400 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={settings.persistenceEnabled}
-                  onChange={e => setSettings(s => ({ ...s, persistenceEnabled: e.target.checked }))}
+                  onChange={e => setSettings({ ...settings, persistenceEnabled: e.target.checked })}
                 />
-                <span className="text-sm">Save Encrypted</span>
+                Enable Local Persistence (Encrypts settings in browser storage)
               </label>
-              {settings.persistenceEnabled && (
-                <div className="mt-2">
-                  <label htmlFor="encryption-password" className="sr-only">Encryption Password</label>
-                  <input
-                    id="encryption-password"
-                    type="password"
-                    placeholder="Encryption Password"
-                    value={passwordInput}
-                    onChange={e => setPasswordInput(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm"
-                  />
-                </div>
-              )}
             </div>
           )}
-        </div>
-        <div className="flex justify-end gap-2 mt-6">
-          <button onClick={() => setShowSettings(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
-          <button onClick={handleSaveSettings} className="px-4 py-2 bg-primary rounded text-sm text-white">Save</button>
-        </div>
+          <div className="flex justify-end gap-2 mt-6">
+            <button type="button" onClick={() => setShowSettings(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
+            <button type="submit" className="px-4 py-2 bg-primary rounded text-sm text-white">Save Settings</button>
+          </div>
+        </form>
       </Modal>
 
       {/* NEW FILE MODAL */}
@@ -554,29 +370,35 @@ const App: React.FC = () => {
       {/* UNLOCK MODAL */}
       <Modal
         isOpen={showUnlock}
-        onClose={() => setShowUnlock(false)}
-        title="Unlock Workspace"
-        description="Enter your password to decrypt saved settings"
+        onClose={() => { }}
+        title="Unlock Secure Storage"
+        description="Enter your encryption password to load saved settings."
       >
-        <div className="text-center">
-          <label htmlFor="unlock-password" className="sr-only">Password</label>
+        <div className="space-y-4">
           <input
-            id="unlock-password"
             type="password"
-            placeholder="Enter Password"
+            autoFocus
+            placeholder="Enter password..."
+            className="w-full bg-slate-900 border border-slate-700 rounded p-3 text-sm"
             value={passwordInput}
             onChange={e => setPasswordInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleUnlock()}
-            className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm mb-4"
-            autoFocus
           />
-          <div className="flex gap-2">
-            <button onClick={() => setShowUnlock(false)} className="flex-1 py-2 text-slate-400 text-sm">Skip</button>
-            <button onClick={handleUnlock} className="flex-1 py-2 bg-primary text-white rounded text-sm">Unlock</button>
-          </div>
+          <button
+            onClick={handleUnlock}
+            className="w-full bg-primary hover:bg-primary-container text-white py-2 rounded font-medium transition-colors"
+          >
+            Decrypt & Load
+          </button>
+          <button
+            onClick={() => setShowUnlock(false)}
+            className="w-full text-slate-500 text-xs hover:text-slate-300"
+          >
+            Continue without loading (Settings will be reset)
+          </button>
         </div>
       </Modal>
-    </div >
+    </div>
   );
 };
 
