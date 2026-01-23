@@ -204,14 +204,15 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
             }>;
         }
 
-        const doCall = async (p: Record<string, unknown>): Promise<ApiResponse> => {
+        const doCall = async (p: Record<string, unknown>, signal?: AbortSignal): Promise<ApiResponse> => {
             const res = await fetch(`${baseUrl}/chat/completions`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${apiKey}`
                 },
-                body: JSON.stringify(p)
+                body: JSON.stringify(p),
+                signal
             });
             if (!res.ok) {
                 const errorText = await res.text();
@@ -220,7 +221,7 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
             return res.json();
         };
 
-        let data = await doCall(payload);
+        let data = await doCall(payload, settings.abortSignal);
         let msg = data.choices[0].message;
         let turns = 0;
 
@@ -246,7 +247,7 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
             }
 
             // Get next response
-            data = await doCall(payload);
+            data = await doCall(payload, settings.abortSignal);
             msg = data.choices[0].message;
             turns++;
         }

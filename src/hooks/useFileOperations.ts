@@ -1,7 +1,37 @@
 import { useState } from 'react';
-import { Project, ContextMenuState } from '../types';
+import { Project, ContextMenuState, FileNode } from '../types';
+import { findNodeByPath } from '../services/tools';
+import { pushToast } from './useToast';
 
-export const useFileOperations = (project: Project | null, _setProject: React.Dispatch<React.SetStateAction<Project | null>>) => {
+const cloneNode = (node: FileNode): FileNode => ({
+    ...node,
+    children: node.children?.map(cloneNode)
+});
+
+const updatePaths = (node: FileNode, oldPrefix: string, newPrefix: string) => {
+    if (node.path.startsWith(oldPrefix)) {
+        node.path = newPrefix + node.path.slice(oldPrefix.length);
+    }
+    node.children?.forEach(child => updatePaths(child, oldPrefix, newPrefix));
+};
+
+const detachNode = (node: FileNode, targetPath: string): FileNode | null => {
+    if (!node.children) return null;
+    const idx = node.children.findIndex(c => c.path === targetPath);
+    if (idx >= 0) {
+        const [detached] = node.children.splice(idx, 1);
+        return detached;
+    }
+    for (const child of node.children) {
+        if (child.kind === 'directory') {
+            const found = detachNode(child, targetPath);
+            if (found) return found;
+        }
+    }
+    return null;
+};
+
+export const useFileOperations = (project: Project | null, setProject: React.Dispatch<React.SetStateAction<Project | null>>) => {
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [showNewFileModal, setShowNewFileModal] = useState(false);
     const [showNewFolderModal, setShowNewFolderModal] = useState(false);
@@ -15,11 +45,28 @@ export const useFileOperations = (project: Project | null, _setProject: React.Di
         const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
 
         if (window.electronAPI?.files) {
-            const result = await window.electronAPI.files.createFile(`${project.root.path}/${fullPath}`.replace('//', '/'));
-            if (!result.success) {
-                alert(`Failed to create file: ${result.error}`);
+            const base = project.fsRootPath || project.root.path || '';
+            const result = await window.electronAPI.files.createFile(`${base}/${fullPath}`.replace(/\/+/g, '/'));
+            if (!result?.success) {
+                pushToast(`Failed to create file: ${result?.error || 'Unknown error'}`, 'error');
+                return;
             }
         }
+        setProject(prev => {
+            if (!prev) return prev;
+            const newRoot = cloneNode(prev.root);
+            const parent = findNodeByPath(newRoot, parentPath || '');
+            if (parent && parent.kind === 'directory') {
+                parent.children = [...(parent.children || []), {
+                    id: crypto.randomUUID(),
+                    name: newFileName,
+                    path: fullPath,
+                    kind: 'file'
+                }];
+                parent.isOpen = true;
+            }
+            return { ...prev, root: newRoot };
+        });
         setShowNewFileModal(false);
         setNewFileName('');
         setContextMenu(null);
@@ -31,8 +78,30 @@ export const useFileOperations = (project: Project | null, _setProject: React.Di
         const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
 
         if (window.electronAPI?.files) {
-            await window.electronAPI.files.createDirectory(`${project.root.path}/${fullPath}`.replace('//', '/'));
+            const base = project.fsRootPath || project.root.path || '';
+            const result = await window.electronAPI.files.createDirectory(`${base}/${fullPath}`.replace(/\/+/g, '/'));
+            if (!result?.success && result?.error) {
+                pushToast(`Failed to create folder: ${result.error}`, 'error');
+                return;
+            }
         }
+        setProject(prev => {
+            if (!prev) return prev;
+            const newRoot = cloneNode(prev.root);
+            const parent = findNodeByPath(newRoot, parentPath || '');
+            if (parent && parent.kind === 'directory') {
+                parent.children = [...(parent.children || []), {
+                    id: crypto.randomUUID(),
+                    name: newFileName,
+                    path: fullPath,
+                    kind: 'directory',
+                    children: [],
+                    isOpen: true
+                }];
+                parent.isOpen = true;
+            }
+            return { ...prev, root: newRoot };
+        });
         setShowNewFolderModal(false);
         setNewFileName('');
         setContextMenu(null);
@@ -40,11 +109,28 @@ export const useFileOperations = (project: Project | null, _setProject: React.Di
 
     const handleDeleteFile = async () => {
         if (!project || !contextMenu) return;
+
         if (!confirm(`Are you sure you want to delete ${contextMenu.node.name}?`)) return;
 
+        const base = project.fsRootPath || project.root.path || '';
+        const targetPath = `${base}/${contextMenu.node.path}`.replace(/\/+/g, '/');
         if (window.electronAPI?.files) {
-            await window.electronAPI.files.delete(`${project.root.path}/${contextMenu.node.path}`.replace('//', '/'));
+            const result = await window.electronAPI.files.delete(targetPath);
+            if (!result?.success && result?.error) {
+                pushToast(`Failed to delete: ${result.error}`, 'error');
+                return;
+            }
         }
+        setProject(prev => {
+            if (!prev) return prev;
+            const newRoot = cloneNode(prev.root);
+            const parentPath = contextMenu.node.path.split('/').slice(0, -1).join('/');
+            const parent = findNodeByPath(newRoot, parentPath || '');
+            if (parent && parent.children) {
+                parent.children = parent.children.filter(c => c.path !== contextMenu.node.path);
+            }
+            return { ...prev, root: newRoot };
+        });
         setContextMenu(null);
     };
 
@@ -54,11 +140,44 @@ export const useFileOperations = (project: Project | null, _setProject: React.Di
         const newPath = parentPath ? `${parentPath}/${renameInput}` : renameInput;
 
         if (window.electronAPI?.files) {
-            await window.electronAPI.files.rename(
-                `${project.root.path}/${contextMenu.node.path}`.replace('//', '/'),
-                `${project.root.path}/${newPath}`.replace('//', '/')
+            const base = project.fsRootPath || project.root.path || '';
+            const result = await window.electronAPI.files.rename(
+                `${base}/${contextMenu.node.path}`.replace(/\/+/g, '/'),
+                `${base}/${newPath}`.replace(/\/+/g, '/')
             );
+            if (!result?.success && result?.error) {
+                pushToast(`Failed to rename: ${result.error}`, 'error');
+                return;
+            }
         }
+        setProject(prev => {
+            if (!prev) return prev;
+            const newRoot = cloneNode(prev.root);
+            const target = findNodeByPath(newRoot, contextMenu.node.path);
+            if (target) {
+                const oldPath = target.path;
+                target.name = renameInput;
+                target.path = newPath;
+                if (target.children) {
+                    updatePaths(target, `${oldPath}/`, `${newPath}/`);
+                }
+                const parentPath = oldPath.split('/').slice(0, -1).join('/');
+                if (parentPath !== newPath.split('/').slice(0, -1).join('/')) {
+                    // If path changed hierarchy, ensure parent lists are consistent
+                    const parent = findNodeByPath(newRoot, parentPath || '');
+                    if (parent?.children) {
+                        parent.children = parent.children.filter(c => c.path !== oldPath);
+                    }
+                    const destParentPath = newPath.split('/').slice(0, -1).join('/');
+                    const destParent = findNodeByPath(newRoot, destParentPath || '');
+                    if (destParent && destParent.kind === 'directory') {
+                        destParent.children = [...(destParent.children || []), target];
+                        destParent.isOpen = true;
+                    }
+                }
+            }
+            return { ...prev, root: newRoot };
+        });
         setShowRenameModal(false);
         setRenameInput('');
         setContextMenu(null);
@@ -73,14 +192,32 @@ export const useFileOperations = (project: Project | null, _setProject: React.Di
         const newPath = `${destPath}/${fileName}`;
 
         if (window.electronAPI?.files) {
+            const base = project.fsRootPath || project.root.path || '';
             const result = await window.electronAPI.files.rename(
-                `${project.root.path}/${srcPath}`.replace('//', '/'),
-                `${project.root.path}/${newPath}`.replace('//', '/')
+                `${base}/${srcPath}`.replace(/\/+/g, '/'),
+                `${base}/${newPath}`.replace(/\/+/g, '/')
             );
-            if (!result.success) {
-                alert(`Failed to move file: ${result.error}`);
+            if (!result?.success) {
+                pushToast(`Failed to move file: ${result?.error || 'Unknown error'}`, 'error');
+                return;
             }
         }
+        setProject(prev => {
+            if (!prev) return prev;
+            const newRoot = cloneNode(prev.root);
+            const moved = detachNode(newRoot, srcPath);
+            if (moved) {
+                const oldPath = moved.path;
+                moved.path = newPath;
+                updatePaths(moved, `${oldPath}/`, `${newPath}/`);
+                const dest = findNodeByPath(newRoot, destPath);
+                if (dest && dest.kind === 'directory') {
+                    dest.children = [...(dest.children || []), moved];
+                    dest.isOpen = true;
+                }
+            }
+            return { ...prev, root: newRoot };
+        });
     };
 
     return {

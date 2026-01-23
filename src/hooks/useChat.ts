@@ -19,7 +19,11 @@ export const useChat = (settings: AppSettings, project: Project | null) => {
         abortControllerRef.current = controller;
 
         try {
-            const response = await sendMessage([...messages, userMsg], settings, project ? project.root : null);
+            const response = await sendMessage(
+                [...messages, userMsg],
+                { ...settings, abortSignal: controller.signal },
+                project ? project.root : null
+            );
             setMessages(p => [...p, response]);
         } catch (e: unknown) {
             const errorMessage = e instanceof Error ? e.message : String(e);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AppSettings, SecurityStatus } from '../types';
 import { saveEncryptedSettings, loadEncryptedSettings, hasEncryptedSettings } from '../services/db';
+import { pushToast } from './useToast';
 
 const DEFAULT_SETTINGS: AppSettings = {
     geminiApiKey: '',
@@ -52,9 +53,9 @@ export const useSettings = () => {
             try {
                 await window.electronAPI.secureSave('app-settings', JSON.stringify(settings));
                 setSecurityStatus(SecurityStatus.KEYCHAIN);
-                alert("Settings saved to OS Keychain via SafeStorage.");
+                pushToast('Settings saved to OS Keychain.', 'success');
             } catch (_e) {
-                alert("Failed to save to Keychain.");
+                pushToast('Failed to save to Keychain.', 'error');
             }
             return;
         }
@@ -64,9 +65,9 @@ export const useSettings = () => {
             try {
                 await saveEncryptedSettings(settings, passwordInput);
                 setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
-                alert("Settings encrypted and saved to browser storage.");
+                pushToast('Settings encrypted and saved locally.', 'success');
             } catch (_err) {
-                alert("Failed to save encrypted settings.");
+                pushToast('Failed to save encrypted settings.', 'error');
             }
         } else {
             setSecurityStatus(SecurityStatus.LOCAL_MEMORY);
@@ -81,10 +82,10 @@ export const useSettings = () => {
                 setSecurityStatus(SecurityStatus.LOCAL_ENCRYPTED);
                 setShowUnlock(false);
             } else {
-                alert("Incorrect password.");
+                pushToast('Incorrect password.', 'error');
             }
         } catch (_e) {
-            alert("Decryption failed.");
+            pushToast('Decryption failed.', 'error');
         }
     };
 

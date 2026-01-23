@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FileNode, Project } from '../types';
+import { pushToast } from './useToast';
 
 export const useProject = (_editorContent: string) => {
     const [project, setProject] = useState<Project | null>(null);
@@ -23,13 +24,30 @@ export const useProject = (_editorContent: string) => {
     useEffect(() => {
         if (!activeFile || !isUnsaved) return;
         const t = setTimeout(() => {
-            // In a real app, write to disk here
-            // For now just update the node content in memory
             activeFile.content = localEditorContent;
+
+            // Desktop: only clear unsaved state if the disk write succeeds.
+            if (window.electronAPI?.files && activeFile.path) {
+                const fullPath = `${project?.fsRootPath || project?.root.path || ''}/${activeFile.path}`.replace(/\/+/g, '/');
+                window.electronAPI.files.createFile(fullPath, localEditorContent)
+                    .then(res => {
+                        if (!res?.success) {
+                            pushToast(`Failed to save file: ${res?.error || 'Unknown error'}`, 'error');
+                            return;
+                        }
+                        setIsUnsaved(false);
+                    })
+                    .catch(() => {
+                        pushToast('Failed to save file.', 'error');
+                    });
+                return;
+            }
+
+            // Web/in-memory: autosave always "succeeds".
             setIsUnsaved(false);
         }, 1000);
         return () => clearTimeout(t);
-    }, [localEditorContent, activeFile, isUnsaved]);
+    }, [localEditorContent, activeFile, isUnsaved, project?.fsRootPath, project?.root.path]);
 
     const handleDirectoryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -37,7 +55,19 @@ export const useProject = (_editorContent: string) => {
         const fileArray = Array.from(files) as File[];
         fileArray.sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath));
 
-        const root: FileNode = { id: crypto.randomUUID(), name: fileArray[0].webkitRelativePath.split('/')[0], path: '', kind: 'directory', children: [], isOpen: true };
+        const rootName = fileArray[0].webkitRelativePath.split('/')[0];
+
+        // Electron provides absolute disk paths on File objects (non-standard). Use it to enable desktop saves.
+        const firstAny = fileArray[0] as unknown as { path?: string; webkitRelativePath: string };
+        const abs = typeof firstAny.path === 'string' ? firstAny.path.replace(/\\/g, '/') : '';
+        const rel = firstAny.webkitRelativePath.replace(/\\/g, '/');
+        let fsRootPath: string | undefined;
+        if (abs && rel && abs.endsWith(rel)) {
+            const base = abs.slice(0, abs.length - rel.length);
+            fsRootPath = `${base}${rootName}`.replace(/\/+/g, '/');
+        }
+
+        const root: FileNode = { id: crypto.randomUUID(), name: rootName, path: '', kind: 'directory', children: [], isOpen: true };
 
         const buildTree = (file: File) => {
             const parts = file.webkitRelativePath.split('/');
@@ -55,7 +85,7 @@ export const useProject = (_editorContent: string) => {
         };
 
         fileArray.forEach(buildTree);
-        setProject({ id: crypto.randomUUID(), name: root.name, root, createdAt: Date.now() });
+        setProject({ id: crypto.randomUUID(), name: root.name, root, fsRootPath, createdAt: Date.now() });
     };
 
     const handleFileSelect = async (node: FileNode) => {
@@ -68,11 +98,11 @@ export const useProject = (_editorContent: string) => {
                 const MAX_SIZE = 2 * 1024 * 1024;
                 if (node.fileHandle.size > MAX_SIZE) {
                     try {
-                        const slice = node.fileHandle.slice(0, MAX_SIZE);
-                        const text = await slice.text();
-                        node.content = text + '\n\n/* [LUMINA: FILE TRUNCATED - TOO LARGE FOR PREVIEW] */';
+                        const head = await node.fileHandle.slice(0, MAX_SIZE / 2).text();
+                        const tail = await node.fileHandle.slice(node.fileHandle.size - MAX_SIZE / 2).text();
+                        node.content = `${head}\n/* [LUMINA: FILE TRUNCATED - HEAD] */\n...\n/* [LUMINA: FILE TRUNCATED - TAIL] */\n${tail}`;
                     } catch (e) {
-                        alert(`Error reading large file: ${e}`);
+                        pushToast(`Error reading large file: ${String(e)}`, 'error');
                         return;
                     }
                 } else {

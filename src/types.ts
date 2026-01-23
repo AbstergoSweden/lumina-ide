@@ -13,6 +13,8 @@ export interface Project {
   id: string;
   name: string;
   root: FileNode;
+  /** Absolute filesystem path for desktop mode (Electron File.path-derived). */
+  fsRootPath?: string;
   createdAt: number;
 }
 
@@ -36,6 +38,7 @@ export interface AppSettings {
   activeProvider: 'gemini' | 'openai' | 'venice';
   enableThinking: boolean;
   persistenceEnabled: boolean;
+  abortSignal?: AbortSignal;
 }
 
 export enum SecurityStatus {

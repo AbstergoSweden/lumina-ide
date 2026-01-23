@@ -7,6 +7,8 @@ import Spinner from './components/Spinner';
 import ContextMenu from './components/ContextMenu';
 import { SettingsIcon, ShieldCheckIcon, SendIcon } from './components/Icons';
 import StopIcon from './components/StopIcon';
+import DOMPurify from 'dompurify';
+import { useToast } from './hooks/useToast';
 
 // Hooks
 import { useSettings } from './hooks/useSettings';
@@ -50,6 +52,8 @@ const App: React.FC = () => {
     handleCreateFile, handleCreateFolder,
     handleDeleteFile, handleRename, handleMove
   } = useFileOperations(project, setProject);
+
+  const { ToastContainer } = useToast();
 
   return (
     <div className="flex flex-col h-full bg-surface text-on-surface">
@@ -176,7 +180,10 @@ const App: React.FC = () => {
                 <div className={`max-w-[90%] p-3 rounded-lg text-sm ${m.role === 'user' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-200'
                   }`}>
                   {m.role === 'user' ? m.content : (
-                    <div className="prose prose-invert prose-xs" dangerouslySetInnerHTML={{ __html: m.content }} />
+                    <div
+                      className="prose prose-invert prose-xs"
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(m.content) }}
+                    />
                   )}
                 </div>
               </div>
@@ -399,6 +406,7 @@ const App: React.FC = () => {
           </button>
         </div>
       </Modal>
+      <ToastContainer />
     </div>
   );
 };

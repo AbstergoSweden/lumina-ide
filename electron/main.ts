@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, safeStorage, shell, Menu } from 'electron'
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { isSubPath, normalizePathSafe } from './pathUtils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,7 +150,9 @@ ipcMain.handle('secure-delete', async (_, key: string): Promise<boolean> => {
 
 ipcMain.handle('files:create-file', async (_, filePath: string, content: string = '') => {
   try {
-    fs.writeFileSync(filePath, content, 'utf-8');
+    const normalized = normalizePathSafe(filePath);
+    if (!isSubPath(app.getPath('home'), normalized)) throw new Error('Invalid path');
+    fs.writeFileSync(normalized, content, 'utf-8');
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -158,7 +161,9 @@ ipcMain.handle('files:create-file', async (_, filePath: string, content: string 
 
 ipcMain.handle('files:create-directory', async (_, dirPath: string) => {
   try {
-    fs.mkdirSync(dirPath, { recursive: true });
+    const normalized = normalizePathSafe(dirPath);
+    if (!isSubPath(app.getPath('home'), normalized)) throw new Error('Invalid path');
+    fs.mkdirSync(normalized, { recursive: true });
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -167,11 +172,13 @@ ipcMain.handle('files:create-directory', async (_, dirPath: string) => {
 
 ipcMain.handle('files:delete', async (_, targetPath: string) => {
   try {
-    const stats = fs.statSync(targetPath);
+    const normalized = normalizePathSafe(targetPath);
+    if (!isSubPath(app.getPath('home'), normalized)) throw new Error('Invalid path');
+    const stats = fs.statSync(normalized);
     if (stats.isDirectory()) {
-      fs.rmSync(targetPath, { recursive: true, force: true });
+      fs.rmSync(normalized, { recursive: true, force: true });
     } else {
-      fs.unlinkSync(targetPath);
+      fs.unlinkSync(normalized);
     }
     return { success: true };
   } catch (e) {
@@ -181,10 +188,15 @@ ipcMain.handle('files:delete', async (_, targetPath: string) => {
 
 ipcMain.handle('files:rename', async (_, oldPath: string, newPath: string) => {
   try {
-    if (fs.existsSync(newPath)) {
+    const normalizedOld = normalizePathSafe(oldPath);
+    const normalizedNew = normalizePathSafe(newPath);
+    if (!isSubPath(app.getPath('home'), normalizedOld) || !isSubPath(app.getPath('home'), normalizedNew)) {
+      throw new Error('Invalid path');
+    }
+    if (fs.existsSync(normalizedNew)) {
       throw new Error('Destination already exists');
     }
-    fs.renameSync(oldPath, newPath);
+    fs.renameSync(normalizedOld, normalizedNew);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
