@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileNode } from './types';
+import { FileNode, AppSettings } from './types';
 import FileTree from './components/FileTree';
 import EditorPane from './components/Editor';
 import Modal from './components/Modal';
@@ -140,6 +140,7 @@ const App: React.FC = () => {
               </div>
               <div className="flex-1 relative">
                 <EditorPane
+                  fileName={activeFile.name}
                   content={editorContent}
                   onChange={(val) => {
                     setEditorContent(val || '');
