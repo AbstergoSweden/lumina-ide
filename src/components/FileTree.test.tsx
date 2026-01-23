@@ -87,4 +87,13 @@ describe('FileTree', () => {
         // App.tsx should now be visible
         expect(screen.getByText('App.tsx')).toBeInTheDocument();
     });
+
+    it('calls onContextMenu when right-clicked', () => {
+        const onContextMenu = vi.fn();
+        render(<FileTree node={mockTree} onSelect={() => { }} onContextMenu={onContextMenu} />);
+
+        fireEvent.contextMenu(screen.getByText('project'));
+
+        expect(onContextMenu).toHaveBeenCalled();
+    });
 });

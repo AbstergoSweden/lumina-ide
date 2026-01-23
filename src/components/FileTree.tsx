@@ -7,9 +7,10 @@ interface FileTreeProps {
   onSelect: (node: FileNode) => void;
   selectedId?: string;
   depth?: number;
+  onContextMenu?: (e: React.MouseEvent, node: FileNode) => void;
 }
 
-const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, depth = 0 }) => {
+const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, depth = 0, onContextMenu }) => {
   const [isOpen, setIsOpen] = useState(node.isOpen || false);
 
   const handleClick = (e: React.MouseEvent) => {
@@ -21,12 +22,21 @@ const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, depth =
     }
   };
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onContextMenu) {
+      onContextMenu(e, node);
+    }
+  };
+
   const isSelected = node.id === selectedId;
 
   return (
     <div className="select-none text-sm text-slate-300">
-      <div 
+      <div
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         className={`flex items-center py-1 px-2 cursor-pointer transition-colors duration-150 rounded-lg mx-1
           ${isSelected ? 'bg-primary/20 text-primary-200 font-medium' : 'hover:bg-slate-800'}
         `}
@@ -45,12 +55,14 @@ const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, depth =
       {node.kind === 'directory' && isOpen && node.children && (
         <div className="flex flex-col">
           {node.children.map(child => (
-            <FileTree 
-              key={child.id} 
-              node={child} 
-              onSelect={onSelect} 
-              selectedId={selectedId} 
-              depth={depth + 1} 
+            <FileTree
+              key={child.id}
+              node={child}
+              onSelect={onSelect}
+              selectedId={selectedId}
+
+              depth={depth + 1}
+              onContextMenu={onContextMenu}
             />
           ))}
         </div>

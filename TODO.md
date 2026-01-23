@@ -29,7 +29,7 @@ This file tracks known issues, technical debt, and planned improvements for the 
 
 ### File Explorer
 
-- [ ] **File Operations**: Add Create File, Delete, Rename (right-click context menu).
+- [x] **File Operations**: Add Create File, Delete, Rename (right-click context menu).
 - [ ] **Drag & Drop**: Allow moving files via drag and drop.
 - [ ] **Icons**: Use a proper icon pack (vscode-icons) for better file type recognition.
 - [x] **Collapse All**: Button to collapse all folders.

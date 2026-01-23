@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FileNode, Project, AppSettings, ChatMessage, SecurityStatus } from './types';
+import { FileNode, Project, AppSettings, ChatMessage, SecurityStatus, ContextMenuState } from './types';
 import FileTree from './components/FileTree';
 import EditorPane from './components/Editor';
 import Modal from './components/Modal';
 import Spinner from './components/Spinner';
+import ContextMenu from './components/ContextMenu';
 import { SettingsIcon, ShieldCheckIcon, SendIcon } from './components/Icons';
 import StopIcon from './components/StopIcon';
 import { sendMessage } from './services/llm';
@@ -39,6 +40,14 @@ const App: React.FC = () => {
   const [securityStatus, setSecurityStatus] = useState<SecurityStatus>(SecurityStatus.LOCAL_MEMORY);
   const [passwordInput, setPasswordInput] = useState('');
   const [showUnlock, setShowUnlock] = useState(false);
+
+  // File Operations
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [showNewFileModal, setShowNewFileModal] = useState(false);
+  const [showNewFolderModal, setShowNewFolderModal] = useState(false);
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [newFileName, setNewFileName] = useState('');
+  const [renameInput, setRenameInput] = useState('');
 
   // Initial Load
   useEffect(() => {
@@ -150,6 +159,64 @@ const App: React.FC = () => {
       setMessages(p => [...p, { id: crypto.randomUUID(), role: 'system', content: 'Generation stopped by user.', timestamp: Date.now() }]);
     }
   };
+
+  // --- FILE OPERATIONS HANDLERS ---
+  const handleCreateFile = async () => {
+    if (!project || !contextMenu || !newFileName) return;
+    const parentPath = contextMenu.node.kind === 'directory' ? contextMenu.node.path : contextMenu.node.path.split('/').slice(0, -1).join('/');
+    const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
+
+    // Optimistic update or reload
+    if (window.electronAPI?.files) {
+      const result = await window.electronAPI.files.createFile(`${project.root.path}/${fullPath}`.replace('//', '/'));
+      if (!result.success) {
+        alert(`Failed to create file: ${result.error}`);
+      }
+    }
+    setShowNewFileModal(false);
+    setNewFileName('');
+    setContextMenu(null);
+  };
+
+  const handleCreateFolder = async () => {
+    if (!project || !contextMenu || !newFileName) return;
+    const parentPath = contextMenu.node.kind === 'directory' ? contextMenu.node.path : contextMenu.node.path.split('/').slice(0, -1).join('/');
+    const fullPath = parentPath ? `${parentPath}/${newFileName}` : newFileName;
+
+    if (window.electronAPI?.files) {
+      await window.electronAPI.files.createDirectory(`${project.root.path}/${fullPath}`.replace('//', '/'));
+    }
+    setShowNewFolderModal(false);
+    setNewFileName('');
+    setContextMenu(null);
+  };
+
+  const handleDeleteFile = async () => {
+    if (!project || !contextMenu) return;
+    if (!confirm(`Are you sure you want to delete ${contextMenu.node.name}?`)) return;
+
+    if (window.electronAPI?.files) {
+      await window.electronAPI.files.delete(`${project.root.path}/${contextMenu.node.path}`.replace('//', '/'));
+    }
+    setContextMenu(null);
+  };
+
+  const handleRename = async () => {
+    if (!project || !contextMenu || !renameInput) return;
+    const parentPath = contextMenu.node.path.split('/').slice(0, -1).join('/');
+    const newPath = parentPath ? `${parentPath}/${renameInput}` : renameInput;
+
+    if (window.electronAPI?.files) {
+      await window.electronAPI.files.rename(
+        `${project.root.path}/${contextMenu.node.path}`.replace('//', '/'),
+        `${project.root.path}/${newPath}`.replace('//', '/')
+      );
+    }
+    setShowRenameModal(false);
+    setRenameInput('');
+    setContextMenu(null);
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setShowSettings(false);
@@ -223,32 +290,55 @@ const App: React.FC = () => {
                 <input type="file" className="hidden" multiple onChange={handleDirectoryUpload} webkitdirectory="" directory="" />
               </label>
             </div>
+
           ) : (
-            <div className="flex flex-col flex-1 overflow-hidden">
+            <div className="flex flex-col flex-1 overflow-hidden relative">
               <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-800/50">
                 <span className="text-xs font-medium text-slate-400 truncate">{project.name}</span>
-                <button
-                  onClick={() => {
-                    // Collapse all - force re-render by updating project
-                    const collapseAll = (node: FileNode): FileNode => ({
-                      ...node,
-                      isOpen: false,
-                      children: node.children?.map(collapseAll),
-                    });
-                    setProject(p => p ? { ...p, root: collapseAll(p.root) } : null);
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => {
+                      /* Create file logic reuse */
+                      setContextMenu({ x: 0, y: 0, node: project.root });
+                      setShowNewFileModal(true);
+                    }}
+                    className="p-1 hover:bg-slate-800 rounded text-slate-500 hover:text-slate-300 transition-colors"
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
+                  </button>
+                  <button
+                    onClick={() => {
+                      const collapseAll = (node: FileNode): FileNode => ({ ...node, isOpen: false, children: node.children?.map(collapseAll) });
+                      setProject(p => p ? { ...p, root: collapseAll(p.root) } : null);
+                    }}
+                    className="p-1 hover:bg-slate-800 rounded text-slate-500 hover:text-slate-300 transition-colors"
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-y-auto flex-1" onClick={() => setContextMenu(null)}>
+                <FileTree
+                  node={project.root}
+                  onSelect={handleFileSelect}
+                  selectedId={activeFile?.id}
+                  onContextMenu={(e, node) => setContextMenu({ x: e.clientX, y: e.clientY, node })}
+                />
+              </div>
+              {contextMenu && (
+                <ContextMenu
+                  x={contextMenu.x}
+                  y={contextMenu.y}
+                  onClose={() => setContextMenu(null)}
+                  onNewFile={() => setShowNewFileModal(true)}
+                  onNewFolder={() => setShowNewFolderModal(true)}
+                  onRename={() => {
+                    setRenameInput(contextMenu.node.name);
+                    setShowRenameModal(true);
                   }}
-                  className="p-1 hover:bg-slate-800 rounded text-slate-500 hover:text-slate-300 transition-colors"
-                  title="Collapse all folders"
-                  aria-label="Collapse all folders"
-                >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </button>
-              </div>
-              <div className="overflow-y-auto flex-1">
-                <FileTree node={project.root} onSelect={handleFileSelect} selectedId={activeFile?.id} />
-              </div>
+                  onDelete={handleDeleteFile}
+                />
+              )}
             </div>
           )}
         </div>
@@ -385,6 +475,53 @@ const App: React.FC = () => {
         </div>
       </Modal>
 
+      {/* NEW FILE MODAL */}
+      <Modal isOpen={showNewFileModal} onClose={() => setShowNewFileModal(false)} title="New File">
+        <input
+          autoFocus
+          className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm mb-4"
+          placeholder="filename.ts"
+          value={newFileName}
+          onChange={e => setNewFileName(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleCreateFile()}
+        />
+        <div className="flex justify-end gap-2">
+          <button onClick={() => setShowNewFileModal(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
+          <button onClick={handleCreateFile} className="px-4 py-2 bg-primary rounded text-sm text-white">Create</button>
+        </div>
+      </Modal>
+
+      {/* NEW FOLDER MODAL */}
+      <Modal isOpen={showNewFolderModal} onClose={() => setShowNewFolderModal(false)} title="New Folder">
+        <input
+          autoFocus
+          className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm mb-4"
+          placeholder="folder_name"
+          value={newFileName}
+          onChange={e => setNewFileName(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleCreateFolder()}
+        />
+        <div className="flex justify-end gap-2">
+          <button onClick={() => setShowNewFolderModal(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
+          <button onClick={handleCreateFolder} className="px-4 py-2 bg-primary rounded text-sm text-white">Create</button>
+        </div>
+      </Modal>
+
+      {/* RENAME MODAL */}
+      <Modal isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} title="Rename">
+        <input
+          autoFocus
+          className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm mb-4"
+          value={renameInput}
+          onChange={e => setRenameInput(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleRename()}
+        />
+        <div className="flex justify-end gap-2">
+          <button onClick={() => setShowRenameModal(false)} className="px-4 py-2 text-sm text-slate-400">Cancel</button>
+          <button onClick={handleRename} className="px-4 py-2 bg-primary rounded text-sm text-white">Rename</button>
+        </div>
+      </Modal>
+
       {/* UNLOCK MODAL */}
       <Modal
         isOpen={showUnlock}
@@ -410,7 +547,7 @@ const App: React.FC = () => {
           </div>
         </div>
       </Modal>
-    </div>
+    </div >
   );
 };
 

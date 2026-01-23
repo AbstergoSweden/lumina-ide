@@ -11,6 +11,12 @@ declare global {
       secureSave: (key: string, value: string) => Promise<boolean>;
       secureLoad: (key: string) => Promise<string | null>;
       secureDelete: (key: string) => Promise<boolean>;
+      files: {
+        createFile: (path: string, content?: string) => Promise<{ success: boolean; error?: string }>;
+        createDirectory: (path: string) => Promise<{ success: boolean; error?: string }>;
+        delete: (path: string) => Promise<{ success: boolean; error?: string }>;
+        rename: (oldPath: string, newPath: string) => Promise<{ success: boolean; error?: string }>;
+      };
       isDesktop: boolean;
     };
   }

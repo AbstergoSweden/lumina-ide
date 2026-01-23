@@ -145,6 +145,52 @@ ipcMain.handle('secure-delete', async (_, key: string): Promise<boolean> => {
   return true;
 });
 
+// --- FILE OPERATIONS ---
+
+ipcMain.handle('files:create-file', async (_, filePath: string, content: string = '') => {
+  try {
+    fs.writeFileSync(filePath, content, 'utf-8');
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+});
+
+ipcMain.handle('files:create-directory', async (_, dirPath: string) => {
+  try {
+    fs.mkdirSync(dirPath, { recursive: true });
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+});
+
+ipcMain.handle('files:delete', async (_, targetPath: string) => {
+  try {
+    const stats = fs.statSync(targetPath);
+    if (stats.isDirectory()) {
+      fs.rmSync(targetPath, { recursive: true, force: true });
+    } else {
+      fs.unlinkSync(targetPath);
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+});
+
+ipcMain.handle('files:rename', async (_, oldPath: string, newPath: string) => {
+  try {
+    if (fs.existsSync(newPath)) {
+      throw new Error('Destination already exists');
+    }
+    fs.renameSync(oldPath, newPath);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+});
+
 // --- WINDOW MANAGEMENT ---
 let mainWindow: BrowserWindow | null = null;
 

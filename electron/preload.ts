@@ -12,6 +12,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   secureDelete: (key: string): Promise<boolean> =>
     ipcRenderer.invoke('secure-delete', key),
 
+  // File Operations
+  files: {
+    createFile: (path: string, content?: string) => ipcRenderer.invoke('files:create-file', path, content),
+    createDirectory: (path: string) => ipcRenderer.invoke('files:create-directory', path),
+    delete: (path: string) => ipcRenderer.invoke('files:delete', path),
+    rename: (oldPath: string, newPath: string) => ipcRenderer.invoke('files:rename', oldPath, newPath),
+  },
+
   // Flag to detect desktop environment
   isDesktop: true
 });

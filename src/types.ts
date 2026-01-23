@@ -43,3 +43,9 @@ export enum SecurityStatus {
   LOCAL_ENCRYPTED = 'LOCAL ENCRYPTED',
   KEYCHAIN = 'OS KEYCHAIN',
 }
+
+export interface ContextMenuState {
+  x: number;
+  y: number;
+  node: FileNode;
+}

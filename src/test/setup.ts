@@ -7,6 +7,12 @@ Object.defineProperty(window, 'electronAPI', {
         secureSave: vi.fn().mockResolvedValue(true),
         secureLoad: vi.fn().mockResolvedValue(null),
         secureDelete: vi.fn().mockResolvedValue(true),
+        files: {
+            createFile: vi.fn().mockResolvedValue({ success: true }),
+            createDirectory: vi.fn().mockResolvedValue({ success: true }),
+            delete: vi.fn().mockResolvedValue({ success: true }),
+            rename: vi.fn().mockResolvedValue({ success: true }),
+        },
         isDesktop: false,
     },
     writable: true,
