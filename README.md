@@ -3,6 +3,7 @@
 A local-first, secure, AI-enhanced mini-IDE for macOS.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![CI](https://github.com/AbstergoSweden/lumina-ide/actions/workflows/ci.yml/badge.svg)
 ![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)
 ![Electron](https://img.shields.io/badge/electron-29.x-47848F.svg)
 

@@ -63,5 +63,7 @@ This file tracks known issues, technical debt, and planned improvements for the 
 ## 🟣 Security
 
 - [x] **Input Sanitization**: Ensure all AI inputs are sanitized before rendering markdown (DOMPurify).
+- [x] **Dependency Review (CI)**: Run `actions/dependency-review-action` on PRs to block risky dependency changes.
+- [x] **CodeQL (CI)**: Add a non-blocking CodeQL scan workflow (may require GitHub Advanced Security on private repos).
 - [ ] **CSP Strictness**: Try to remove `'unsafe-eval'` from CSP (difficult with Monaco, but investigate `monaco-vscode-textmate`).
 - [ ] **Secret Rotation**: Add UI for rotating or clearing stored secrets explicitly.
