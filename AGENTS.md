@@ -151,7 +151,7 @@ User Input → React State → LLM Service → Provider API
 ## Testing Strategy
 
 ### Current State
-- **No automated tests** currently implemented
+- **Unit tests**: Vitest (`src/**` and `electron/**`)
 - **Manual testing** for core functionality
 - **Security testing** via code review and static analysis
 
@@ -178,7 +178,7 @@ export APPLE_TEAM_ID="XXXXXXXXXX"
 ### Release Process
 1. Update version in `package.json`
 2. Run `npm run dist:publish`
-3. Update Homebrew cask with `./scripts/update-cask.sh v1.0.0 youruser`
+3. Update Homebrew cask with `./scripts/update-cask.sh v1.0.0 <you>`
 4. Commit cask changes to tap repository
 
 ## Development Workflow

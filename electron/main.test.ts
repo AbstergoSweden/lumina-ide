@@ -9,6 +9,10 @@ describe('path utils', () => {
     expect(normalizePathSafe('/tmp/project//src/../file.txt')).toBe('/tmp/project/file.txt');
   });
 
+  it('rejects relative paths', () => {
+    expect(() => normalizePathSafe('relative/path.txt')).toThrow('Path must be absolute');
+  });
+
   it('accepts direct child paths', () => {
     const target = '/tmp/project/src/file.txt';
     expect(isSubPath(cwd, target)).toBe(true);

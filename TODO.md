@@ -62,6 +62,6 @@ This file tracks known issues, technical debt, and planned improvements for the 
 
 ## 🟣 Security
 
-- [ ] **Input Sanitization**: Ensure all AI inputs are sanitized before rendering markdown (DOMPurify).
+- [x] **Input Sanitization**: Ensure all AI inputs are sanitized before rendering markdown (DOMPurify).
 - [ ] **CSP Strictness**: Try to remove `'unsafe-eval'` from CSP (difficult with Monaco, but investigate `monaco-vscode-textmate`).
 - [ ] **Secret Rotation**: Add UI for rotating or clearing stored secrets explicitly.

@@ -102,7 +102,8 @@ Monaco Editor requires `eval()` for language features. This is a known limitatio
 If you discover a security vulnerability:
 
 1. **Do NOT** open a public issue
-2. Email: <security@example.com> (replace with actual contact)
+2. Prefer GitHub Security Advisories (if enabled):
+   - https://github.com/AbstergoSweden/lumina-ide/security/advisories
 3. Include:
    - Description of the vulnerability
    - Steps to reproduce

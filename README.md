@@ -20,16 +20,13 @@ A local-first, secure, AI-enhanced mini-IDE for macOS.
 ### Homebrew (Recommended)
 
 ```bash
-# Add the tap (replace with actual tap URL)
-brew tap youruser/lumina
-
-# Install
-brew install --cask lumina-ide
+# Homebrew cask distribution is not published by default.
+# If you maintain your own tap, you can use the cask template in `Casks/lumina-ide.rb`.
 ```
 
 ### Manual Download
 
-1. Go to [Releases](https://github.com/youruser/lumina-ide/releases)
+1. Go to [Releases](https://github.com/AbstergoSweden/lumina-ide/releases)
 2. Download the latest `.dmg` file
 3. Open the DMG and drag Lumina IDE to Applications
 4. Open from Applications (first launch may require right-click → Open)
@@ -45,7 +42,7 @@ brew install --cask lumina-ide
 
 ```bash
 # Clone the repository
-git clone https://github.com/youruser/lumina-ide.git
+git clone https://github.com/AbstergoSweden/lumina-ide.git
 cd lumina-ide
 
 # Install dependencies
@@ -132,11 +129,11 @@ Enable "Thinking" toggle to use extended reasoning models (Gemini Flash Thinking
 
 To publish updates to your Homebrew tap:
 
-1. Create a tap repo (e.g., `github.com/youruser/homebrew-lumina`)
+1. Create a tap repo (e.g., `github.com/<you>/homebrew-lumina`)
 2. After each release, update the cask:
 
    ```bash
-   ./scripts/update-cask.sh v1.0.1 youruser
+   ./scripts/update-cask.sh v1.0.1 <you>
    ```
 
 3. Copy `Casks/lumina-ide.rb` to your tap repo and commit
