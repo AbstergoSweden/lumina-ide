@@ -26,6 +26,11 @@ export const pushToast = (message: string, type: ToastType = 'info') => {
   }, 4000);
 };
 
+/**
+ * Global toast notification hook (event-based).
+ * 
+ * @returns pushToast function and ToastContainer component.
+ */
 export const useToast = () => {
   const [toasts, setToasts] = useState<ToastItem[]>(_toasts);
 

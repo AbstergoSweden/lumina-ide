@@ -55,6 +55,16 @@ npm run dev
 
 This starts Vite dev server and Electron with hot reload.
 
+This starts Vite dev server and Electron with hot reload.
+
+### Quality Checks
+
+Run the full suite of checks (build, test, lint) before committing:
+
+```bash
+npm run preflight
+```
+
 ### Project Structure
 
 ```text

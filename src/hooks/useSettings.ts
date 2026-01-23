@@ -15,6 +15,12 @@ const DEFAULT_SETTINGS: AppSettings = {
     persistenceEnabled: true,
 };
 
+/**
+ * Custom hook to manage application settings and security.
+ * Handles loading/saving settings to persistence (Keychain or IndexedDB).
+ * 
+ * @returns Settings state, security status, and UI toggle handlers.
+ */
 export const useSettings = () => {
     const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
     const [securityStatus, setSecurityStatus] = useState<SecurityStatus>(SecurityStatus.LOCAL_MEMORY);

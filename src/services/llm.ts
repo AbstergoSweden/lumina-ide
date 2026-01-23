@@ -44,6 +44,16 @@ const executeTool = async (name: string, args: Record<string, unknown>, root: Fi
     }
 };
 
+/**
+ * Sends a chat message to the active AI provider (Gemini, OpenAI, or Venice).
+ * Handles tool execution loops (up to MAX_TOOL_TURNS) for agentic capabilities.
+ * 
+ * @param messages - The full history of chat messages.
+ * @param settings - Application settings containing API keys and provider config.
+ * @param projectRoot - The root node of the current project (context for tools).
+ * @returns A Promise resolving to the assistant's response message.
+ * @throws Error if API keys are missing or provider is invalid.
+ */
 export const sendMessage = async (
     messages: ChatMessage[],
     settings: AppSettings,

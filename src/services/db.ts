@@ -15,6 +15,10 @@ interface EncryptedRecord {
   version: number;
 }
 
+/**
+ * Initializes the IndexedDB database for secure storage.
+ * Creates the 'settings' object store if it doesn't exist.
+ */
 export const initDB = (): Promise<IDBDatabase> => {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -29,6 +33,12 @@ export const initDB = (): Promise<IDBDatabase> => {
   });
 };
 
+/**
+ * Encrypts and saves application settings to IndexedDB.
+ * 
+ * @param settings - The settings object to save.
+ * @param password - The user's password for key derivation.
+ */
 export const saveEncryptedSettings = async (settings: AppSettings, password: string): Promise<void> => {
   const salt = generateSalt();
   const key = await deriveKey(password, salt, ITERATIONS);

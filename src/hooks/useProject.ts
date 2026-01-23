@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react';
 import { FileNode, Project } from '../types';
 import { pushToast } from './useToast';
 
+/**
+ * Custom hook to manage the active project, file tree, and editor state.
+ * Handles directory upload (folder ingest), file selection, and auto-saving.
+ * 
+ * @param _editorContent - Initial or external editor content (currently unused/managed internally).
+ * @returns Project state, active file, and file handlers.
+ */
 export const useProject = (_editorContent: string) => {
     const [project, setProject] = useState<Project | null>(null);
     const [activeFile, setActiveFile] = useState<FileNode | null>(null);
@@ -24,6 +31,12 @@ export const useProject = (_editorContent: string) => {
     useEffect(() => {
         if (!activeFile || !isUnsaved) return;
         const t = setTimeout(() => {
+            // Safety check: Never save truncated files to disk
+            if (localEditorContent.includes('/* [LUMINA: FILE TRUNCATED')) {
+                console.warn('Lumina: Prevented save of truncated file.');
+                return;
+            }
+
             activeFile.content = localEditorContent;
 
             // Desktop: only clear unsaved state if the disk write succeeds.

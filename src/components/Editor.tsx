@@ -9,6 +9,10 @@ interface EditorPaneProps {
   onChange?: (val: string) => void;
 }
 
+/**
+ * Monaco Editor wrapper component.
+ * Configures the editor with a custom dark theme and handles language detection.
+ */
 const EditorPane: React.FC<EditorPaneProps> = ({ content, fileName, language, onChange }) => {
 
   const handleEditorDidMount = (_editor: unknown, monaco: Monaco) => {

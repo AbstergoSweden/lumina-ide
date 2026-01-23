@@ -2,6 +2,14 @@ import { useState, useRef } from 'react';
 import { ChatMessage, AppSettings, Project } from '../types';
 import { sendMessage } from '../services/llm';
 
+/**
+ * Custom hook to manage chat state and interactions with the LLM service.
+ * Handles message history, loading states, and cancellation.
+ * 
+ * @param settings - Current application settings.
+ * @param project - Active project context.
+ * @returns Chat state and handler functions.
+ */
 export const useChat = (settings: AppSettings, project: Project | null) => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [inputMsg, setInputMsg] = useState('');

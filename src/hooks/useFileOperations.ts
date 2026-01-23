@@ -31,6 +31,14 @@ const detachNode = (node: FileNode, targetPath: string): FileNode | null => {
     return null;
 };
 
+/**
+ * Custom hook to manage file system operations (Create, Delete, Rename, Move).
+ * Handles both in-memory logic and Electron IPC calls for disk operations.
+ * 
+ * @param project - Active project state.
+ * @param setProject - State setter for project updates.
+ * @returns File operation handlers and modal states.
+ */
 export const useFileOperations = (project: Project | null, setProject: React.Dispatch<React.SetStateAction<Project | null>>) => {
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [showNewFileModal, setShowNewFileModal] = useState(false);

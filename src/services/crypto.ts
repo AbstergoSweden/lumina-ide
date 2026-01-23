@@ -1,3 +1,11 @@
+/**
+ * Derives a cryptographic key from a password using PBKDF2.
+ * 
+ * @param password - The user's input password.
+ * @param salt - A random salt.
+ * @param iterations - Number of iterations (default: 600000).
+ * @returns A Promise resolving to the AES-GCM CryptoKey.
+ */
 export const deriveKey = async (password: string, salt: Uint8Array, iterations = 600000): Promise<CryptoKey> => {
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
@@ -25,6 +33,13 @@ export const deriveKey = async (password: string, salt: Uint8Array, iterations =
 export const generateSalt = (): Uint8Array => window.crypto.getRandomValues(new Uint8Array(16));
 export const generateIV = (): Uint8Array => window.crypto.getRandomValues(new Uint8Array(12));
 
+/**
+ * Encrypts a string using AES-GCM.
+ * 
+ * @param key - The CryptoKey derived from the password.
+ * @param data - The plaintext string to encrypt.
+ * @returns Object containing the ciphertext and IV (Initialization Vector).
+ */
 export const encryptData = async (key: CryptoKey, data: string): Promise<{ ciphertext: ArrayBuffer; iv: Uint8Array }> => {
   const enc = new TextEncoder();
   const iv = generateIV();
@@ -36,6 +51,14 @@ export const encryptData = async (key: CryptoKey, data: string): Promise<{ ciphe
   return { ciphertext, iv };
 };
 
+/**
+ * Decrypts AES-GCM ciphertext.
+ * 
+ * @param key - The CryptoKey derived from the password.
+ * @param ciphertext - The encrypted data buffer.
+ * @param iv - The initialization vector used during encryption.
+ * @returns The decrypted plaintext string.
+ */
 export const decryptData = async (key: CryptoKey, ciphertext: ArrayBuffer, iv: Uint8Array): Promise<string> => {
   const decrypted = await window.crypto.subtle.decrypt(
     { name: "AES-GCM", iv: iv.buffer as ArrayBuffer },

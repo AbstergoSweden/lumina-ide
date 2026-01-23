@@ -16,6 +16,15 @@ import { useChat } from './hooks/useChat';
 import { useProject } from './hooks/useProject';
 import { useFileOperations } from './hooks/useFileOperations';
 
+/**
+ * Main Application Component
+ * 
+ * Orchestrates the IDE layout, state management, and primary features:
+ * - Project/File Management (FileTree, Editor)
+ * - Chat/AI Integration (ChatPanel)
+ * - Settings & Security (Modal, Local Storage)
+ * - File Operations (Create, Rename, Delete)
+ */
 const App: React.FC = () => {
   // 1. Settings & Security
   const {

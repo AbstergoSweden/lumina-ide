@@ -2,15 +2,34 @@ import React, { useState } from 'react';
 import { FileNode } from '../types';
 import { FolderIcon, FolderOpenIcon, FileIcon, TSIcon, JSIcon, ReactIcon, CSSIcon, JSONIcon, MarkdownIcon, ImageIcon } from './Icons';
 
+/**
+ * Props for the FileTree component.
+ */
 interface FileTreeProps {
+  /** The current file or directory node to render */
   node: FileNode;
+  /** Callback when a file is selected */
   onSelect: (node: FileNode) => void;
+  /** ID of the currently selected file */
   selectedId?: string;
+  /** Current indentation depth (recursive) */
   depth?: number;
+  /** Callback for context menu events */
   onContextMenu?: (e: React.MouseEvent, node: FileNode) => void;
+  /** Callback for drag-and-drop move events */
   onMove?: (srcPath: string, destPath: string) => void;
 }
 
+/**
+ * Recursive File Tree Component
+ * 
+ * Renders a hierarchical file system tree with support for:
+ * - Expanding/collapsing directories
+ * - File icons based on extension
+ * - Selection highlighting
+ * - Context menus
+ * - Drag and drop file moving
+ */
 const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, depth = 0, onContextMenu, onMove }) => {
   const [isOpen, setIsOpen] = useState(node.isOpen || false);
   const [isDragOver, setIsDragOver] = useState(false);

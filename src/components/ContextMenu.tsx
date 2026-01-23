@@ -10,6 +10,14 @@ interface ContextMenuProps {
     onDelete: () => void;
 }
 
+/**
+ * Context menu component for file tree operations.
+ * 
+ * @param x - Horizontal position.
+ * @param y - Vertical position.
+ * @param onClose - Callback to close the menu.
+ * @param onNewFile - Callback to trigger new file creation.
+ */
 const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, onClose, onNewFile, onNewFolder, onRename, onDelete }) => {
     React.useEffect(() => {
         const handleClick = () => onClose();

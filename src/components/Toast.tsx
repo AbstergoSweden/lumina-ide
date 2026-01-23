@@ -7,6 +7,10 @@ export interface ToastProps {
   type?: ToastType;
 }
 
+/**
+ * Toast notification component.
+ * Displays a temporary message with a specific type style.
+ */
 const Toast: React.FC<ToastProps> = ({ message, type = 'info' }) => {
   const classes =
     type === 'error'
