@@ -116,11 +116,20 @@ const App: React.FC = () => {
         activeFile.content = editorContent; // Save old before switch
       }
       if (!node.content && node.fileHandle) {
-        if (node.fileHandle.size > 2000000) {
-          alert("File too large for preview");
-          return;
+        // Large file handling - 2MB limit
+        const MAX_SIZE = 2 * 1024 * 1024;
+        if (node.fileHandle.size > MAX_SIZE) {
+          try {
+            const slice = node.fileHandle.slice(0, MAX_SIZE);
+            const text = await slice.text();
+            node.content = text + '\n\n/* [LUMINA: FILE TRUNCATED - TOO LARGE FOR PREVIEW] */';
+          } catch (e) {
+            alert(`Error reading large file: ${e}`);
+            return;
+          }
+        } else {
+          node.content = await node.fileHandle.text();
         }
-        node.content = await node.fileHandle.text();
       }
       setActiveFile(node);
       setEditorContent(node.content || '');

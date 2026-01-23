@@ -8,8 +8,8 @@ This file tracks known issues, technical debt, and planned improvements for the 
 - [x] **Unused Variables**: Remove unused `clearLocalData` in `App.tsx` or expose it in UI for data reset.
 - [x] **Error Handling**: Improve error boundaries. Currently `App.tsx` catches some errors but blank screens can occur.
 - [x] **Settings Modal**: Fix accessibility (missing ARIA descriptions, focus trap).
-- [ ] **Large Files**: `handleFileSelect` has a 2MB limit alert but doesn't handle streams or partial reads.
-- [ ] **Memory Leaks**: `FileTree` components might leak listeners if not careful (currently clean, but verify).
+- [x] **Large Files**: `handleFileSelect` has a 2MB limit alert but doesn't handle streams or partial reads.
+- [x] **Memory Leaks**: `FileTree` components might leak listeners if not careful (currently clean, but verify).
 
 ## 🟠 Testing Gaps
 
