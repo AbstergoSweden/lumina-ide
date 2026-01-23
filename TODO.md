@@ -30,8 +30,8 @@ This file tracks known issues, technical debt, and planned improvements for the 
 ### File Explorer
 
 - [x] **File Operations**: Add Create File, Delete, Rename (right-click context menu).
-- [ ] **Drag & Drop**: Allow moving files via drag and drop.
-- [ ] **Icons**: Use a proper icon pack (vscode-icons) for better file type recognition.
+- [x] **Drag & Drop**: Allow moving files via drag and drop.
+- [x] **Icons**: Specific file icons (ts, js, react, css, json) added.
 - [x] **Collapse All**: Button to collapse all folders.
 
 ### AI Integration

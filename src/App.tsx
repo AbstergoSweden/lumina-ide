@@ -226,6 +226,25 @@ const App: React.FC = () => {
     setContextMenu(null);
   };
 
+  const handleMove = async (srcPath: string, destPath: string) => {
+    if (!project) return;
+    const fileName = srcPath.split('/').pop();
+    if (!fileName) return;
+
+    // destPath is the directory we dropped into
+    const newPath = `${destPath}/${fileName}`;
+
+    if (window.electronAPI?.files) {
+      const result = await window.electronAPI.files.rename(
+        `${project.root.path}/${srcPath}`.replace('//', '/'),
+        `${project.root.path}/${newPath}`.replace('//', '/')
+      );
+      if (!result.success) {
+        alert(`Failed to move file: ${result.error}`);
+      }
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setShowSettings(false);
@@ -332,6 +351,7 @@ const App: React.FC = () => {
                   onSelect={handleFileSelect}
                   selectedId={activeFile?.id}
                   onContextMenu={(e, node) => setContextMenu({ x: e.clientX, y: e.clientY, node })}
+                  onMove={handleMove}
                 />
               </div>
               {contextMenu && (
