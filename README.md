@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="https://raw.githubusercontent.com/AbstergoSweden/lumina-ide/main/build/icon.icns" alt="Lumina IDE Logo" width="128" height="128" />
+![CF67033D-043B-4F2A-8AEF-8DD8E83FF089_1_105_c](https://github.com/user-attachments/assets/8f4edfce-a773-4c32-9f3f-3e953d1a5109)
 
 # Lumina IDE
 
