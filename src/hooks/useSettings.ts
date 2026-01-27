@@ -36,7 +36,8 @@ export const useSettings = () => {
             if (window.electronAPI) {
                 const savedSettings = await window.electronAPI.secureLoad('app-settings');
                 if (savedSettings) {
-                    setSettings(JSON.parse(savedSettings));
+                    const parsed = JSON.parse(savedSettings);
+                    setSettings({ ...DEFAULT_SETTINGS, ...parsed });
                     setSecurityStatus(SecurityStatus.KEYCHAIN);
                     return;
                 }

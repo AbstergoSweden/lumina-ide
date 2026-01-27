@@ -82,7 +82,9 @@ export const loadEncryptedSettings = async (password: string): Promise<Partial<A
         const jsonStr = await decryptData(key, ciphertext.buffer as ArrayBuffer, iv);
         resolve(JSON.parse(jsonStr));
       } catch (e) {
-        console.error("Decryption failed", e);
+        if (process.env.NODE_ENV !== 'production') {
+          console.error("Decryption failed", e);
+        }
         reject(new Error("Invalid password or corrupted data"));
       }
     };

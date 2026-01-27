@@ -39,7 +39,9 @@ describe('useSettings', () => {
             expect(dbService.hasEncryptedSettings).toHaveBeenCalled();
         });
 
-        expect(result.current.showUnlock).toBe(true);
+        await waitFor(() => {
+            expect(result.current.showUnlock).toBe(true);
+        });
     });
 
     it('should load settings from Electron secure storage on mount', async () => {
@@ -55,7 +57,9 @@ describe('useSettings', () => {
             expect(mockLoad).toHaveBeenCalledWith('app-settings');
         });
 
-        expect(result.current.settings.activeProvider).toBe('openai');
+        await waitFor(() => {
+            expect(result.current.settings.activeProvider).toBe('openai');
+        });
         expect(result.current.securityStatus).toBe(SecurityStatus.KEYCHAIN);
     });
 

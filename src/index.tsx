@@ -25,7 +25,25 @@ declare global {
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error("Could not find root element");
 
+// [BOOT-001] Global Error Handlers
+import { pushToast } from './hooks/useToast';
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('[BOOT] Unhandled promise rejection:', event.reason);
+  pushToast('An unexpected error occurred. Please try again.', 'error');
+  event.preventDefault();
+});
+
+window.addEventListener('error', (event) => {
+  console.error('[BOOT] Uncaught error:', event.error);
+  pushToast('An unexpected error occurred. Please try again.', 'error');
+});
+
+// [BOOT-003] Startup Timeline
+console.time('[BOOT] React mount');
 const root = ReactDOM.createRoot(rootElement);
+console.timeEnd('[BOOT] React mount');
+
+console.time('[BOOT] Initial render');
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
@@ -33,3 +51,4 @@ root.render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+console.log('[BOOT] Initial render complete at', Date.now());
