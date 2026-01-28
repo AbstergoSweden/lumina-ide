@@ -123,11 +123,35 @@ const saveStore = (store: SecureStore): boolean => {
   }
 };
 
+// CSP Management
+let cspAllowedOrigins = "https://generativelanguage.googleapis.com https://api.openai.com https://api.venice.ai https://api.anthropic.com";
+
+const updateCspOrigins = (store: SecureStore) => {
+  try {
+    if (store['app-settings']) {
+      const settings = JSON.parse(store['app-settings']);
+      if (settings.openaiBaseUrl) {
+        try {
+          const url = new URL(settings.openaiBaseUrl);
+          cspAllowedOrigins += ` ${url.origin}`;
+        } catch { /* invalid url */ }
+      }
+    }
+  } catch { /* parse error */ }
+};
+
+// Initialize types
+updateCspOrigins(loadStore());
+
 // IPC: Save a secret
 ipcMain.handle('secure-save', async (_, key: string, value: string): Promise<boolean> => {
   const store = loadStore();
   store[key] = value;
-  return saveStore(store);
+  const success = saveStore(store);
+  if (success && key === 'app-settings') {
+    updateCspOrigins(store);
+  }
+  return success;
 });
 
 // IPC: Load a secret
@@ -141,7 +165,12 @@ ipcMain.handle('secure-delete', async (_, key: string): Promise<boolean> => {
   const store = loadStore();
   if (key in store) {
     delete store[key];
-    return saveStore(store);
+    const success = saveStore(store);
+    if (success && key === 'app-settings') {
+      // Reset to defaults then re-add if needed (simplified: just reload from store which is now empty for this key)
+      cspAllowedOrigins = "https://generativelanguage.googleapis.com https://api.openai.com https://api.venice.ai https://api.anthropic.com";
+    }
+    return success;
   }
   return true;
 });
@@ -238,7 +267,7 @@ function createWindow() {
             "default-src 'self'; " +
             "script-src 'self' 'unsafe-eval'; " +
             "style-src 'self' 'unsafe-inline'; " +
-            "connect-src 'self' https:; " +
+            `connect-src 'self' ${cspAllowedOrigins}; ` +
             "img-src 'self' data: blob:; " +
             "font-src 'self' data: https://fonts.gstatic.com; " +
             "worker-src 'self' blob:;"

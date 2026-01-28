@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { safeIPC } from '../utils/ipc';
 import { AppSettings, SecurityStatus } from '../types';
 import { saveEncryptedSettings, loadEncryptedSettings, hasEncryptedSettings } from '../services/db';
 import { pushToast } from './useToast';
@@ -34,12 +35,18 @@ export const useSettings = () => {
         const checkStorage = async () => {
             // Electron Secure Storage Check
             if (window.electronAPI) {
-                const savedSettings = await window.electronAPI.secureLoad('app-settings');
-                if (savedSettings) {
-                    const parsed = JSON.parse(savedSettings);
-                    setSettings({ ...DEFAULT_SETTINGS, ...parsed });
-                    setSecurityStatus(SecurityStatus.KEYCHAIN);
-                    return;
+                const { success, data, error } = await safeIPC(window.electronAPI.secureLoad('app-settings'));
+                if (success && data) {
+                    try {
+                        const parsed = JSON.parse(data);
+                        setSettings({ ...DEFAULT_SETTINGS, ...parsed });
+                        setSecurityStatus(SecurityStatus.KEYCHAIN);
+                        return;
+                    } catch (e) {
+                        console.error('Failed to parse settings', e);
+                    }
+                } else if (error) {
+                    console.error('Failed to load settings from Keychain via IPC', error);
                 }
             }
 
@@ -57,12 +64,16 @@ export const useSettings = () => {
 
         // Electron Path
         if (window.electronAPI) {
-            try {
-                await window.electronAPI.secureSave('app-settings', JSON.stringify(settings));
+            const { success, error } = await safeIPC(
+                window.electronAPI.secureSave('app-settings', JSON.stringify(settings))
+            );
+
+            if (success) {
                 setSecurityStatus(SecurityStatus.KEYCHAIN);
                 pushToast('Settings saved to OS Keychain.', 'success');
-            } catch (_e) {
+            } else {
                 pushToast('Failed to save to Keychain.', 'error');
+                console.error(error);
             }
             return;
         }
@@ -95,6 +106,48 @@ export const useSettings = () => {
             pushToast('Decryption failed.', 'error');
         }
     };
+
+    // Session Timeout (30 minutes)
+    useEffect(() => {
+        const TIMEOUT_MS = 30 * 60 * 1000;
+        let timeoutId: NodeJS.Timeout;
+
+        const handleTimeout = () => {
+            setSettings(prev => {
+                // Only clear if we actually have keys to clear
+                if (!prev.geminiApiKey && !prev.openaiApiKey && !prev.veniceApiKey) return prev;
+
+                pushToast('Session timed out. API keys cleared.', 'info');
+                if (!window.electronAPI && prev.persistenceEnabled) {
+                    setShowUnlock(true);
+                }
+                return {
+                    ...prev,
+                    geminiApiKey: '',
+                    openaiApiKey: '',
+                    veniceApiKey: ''
+                };
+            });
+        };
+
+        const resetTimer = () => {
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(handleTimeout, TIMEOUT_MS);
+        };
+
+        window.addEventListener('mousemove', resetTimer);
+        window.addEventListener('keydown', resetTimer);
+        window.addEventListener('click', resetTimer);
+
+        resetTimer();
+
+        return () => {
+            window.removeEventListener('mousemove', resetTimer);
+            window.removeEventListener('keydown', resetTimer);
+            window.removeEventListener('click', resetTimer);
+            clearTimeout(timeoutId);
+        };
+    }, []);
 
     return {
         settings,

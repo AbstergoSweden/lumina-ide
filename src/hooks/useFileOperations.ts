@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { safeIPC } from '../utils/ipc';
 import { Project, ContextMenuState, FileNode } from '../types';
 import { findNodeByPath } from '../services/tools';
 import { pushToast } from './useToast';
@@ -54,7 +55,13 @@ export const useFileOperations = (project: Project | null, setProject: React.Dis
 
         if (window.electronAPI?.files) {
             const base = project.fsRootPath || project.root.path || '';
-            const result = await window.electronAPI.files.createFile(`${base}/${fullPath}`.replace(/\/+/g, '/'));
+            const { success: ipcSuccess, data: result, error: ipcError } = await safeIPC(
+                window.electronAPI.files.createFile(`${base}/${fullPath}`.replace(/\/+/g, '/'))
+            );
+            if (!ipcSuccess) {
+                pushToast(`System Error: ${ipcError}`, 'error');
+                return;
+            }
             if (!result?.success) {
                 pushToast(`Failed to create file: ${result?.error || 'Unknown error'}`, 'error');
                 return;
@@ -87,7 +94,13 @@ export const useFileOperations = (project: Project | null, setProject: React.Dis
 
         if (window.electronAPI?.files) {
             const base = project.fsRootPath || project.root.path || '';
-            const result = await window.electronAPI.files.createDirectory(`${base}/${fullPath}`.replace(/\/+/g, '/'));
+            const { success: ipcSuccess, data: result, error: ipcError } = await safeIPC(
+                window.electronAPI.files.createDirectory(`${base}/${fullPath}`.replace(/\/+/g, '/'))
+            );
+            if (!ipcSuccess) {
+                pushToast(`System Error: ${ipcError}`, 'error');
+                return;
+            }
             if (!result?.success && result?.error) {
                 pushToast(`Failed to create folder: ${result.error}`, 'error');
                 return;
@@ -123,7 +136,13 @@ export const useFileOperations = (project: Project | null, setProject: React.Dis
         const base = project.fsRootPath || project.root.path || '';
         const targetPath = `${base}/${contextMenu.node.path}`.replace(/\/+/g, '/');
         if (window.electronAPI?.files) {
-            const result = await window.electronAPI.files.delete(targetPath);
+            const { success: ipcSuccess, data: result, error: ipcError } = await safeIPC(
+                window.electronAPI.files.delete(targetPath)
+            );
+            if (!ipcSuccess) {
+                pushToast(`System Error: ${ipcError}`, 'error');
+                return;
+            }
             if (!result?.success && result?.error) {
                 pushToast(`Failed to delete: ${result.error}`, 'error');
                 return;
@@ -149,10 +168,16 @@ export const useFileOperations = (project: Project | null, setProject: React.Dis
 
         if (window.electronAPI?.files) {
             const base = project.fsRootPath || project.root.path || '';
-            const result = await window.electronAPI.files.rename(
-                `${base}/${contextMenu.node.path}`.replace(/\/+/g, '/'),
-                `${base}/${newPath}`.replace(/\/+/g, '/')
+            const { success: ipcSuccess, data: result, error: ipcError } = await safeIPC(
+                window.electronAPI.files.rename(
+                    `${base}/${contextMenu.node.path}`.replace(/\/+/g, '/'),
+                    `${base}/${newPath}`.replace(/\/+/g, '/')
+                )
             );
+            if (!ipcSuccess) {
+                pushToast(`System Error: ${ipcError}`, 'error');
+                return;
+            }
             if (!result?.success && result?.error) {
                 pushToast(`Failed to rename: ${result.error}`, 'error');
                 return;
@@ -201,10 +226,16 @@ export const useFileOperations = (project: Project | null, setProject: React.Dis
 
         if (window.electronAPI?.files) {
             const base = project.fsRootPath || project.root.path || '';
-            const result = await window.electronAPI.files.rename(
-                `${base}/${srcPath}`.replace(/\/+/g, '/'),
-                `${base}/${newPath}`.replace(/\/+/g, '/')
+            const { success: ipcSuccess, data: result, error: ipcError } = await safeIPC(
+                window.electronAPI.files.rename(
+                    `${base}/${srcPath}`.replace(/\/+/g, '/'),
+                    `${base}/${newPath}`.replace(/\/+/g, '/')
+                )
             );
+            if (!ipcSuccess) {
+                pushToast(`System Error: ${ipcError}`, 'error');
+                return;
+            }
             if (!result?.success) {
                 pushToast(`Failed to move file: ${result?.error || 'Unknown error'}`, 'error');
                 return;

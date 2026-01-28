@@ -1,13 +1,10 @@
 import React from 'react';
-import { FileNode, AppSettings } from './types';
-import FileTree from './components/FileTree';
-import EditorPane from './components/Editor';
+import { AppSettings } from './types';
+import Sidebar from './components/Sidebar';
+import EditorArea from './components/EditorArea';
+import ChatPanel from './components/ChatPanel';
 import Modal from './components/Modal';
-import Spinner from './components/Spinner';
-import ContextMenu from './components/ContextMenu';
-import { SettingsIcon, ShieldCheckIcon, SendIcon } from './components/Icons';
-import StopIcon from './components/StopIcon';
-import DOMPurify from 'dompurify';
+import { SettingsIcon, ShieldCheckIcon } from './components/Icons';
 import { useToast } from './hooks/useToast';
 
 // Hooks
@@ -83,150 +80,44 @@ const App: React.FC = () => {
 
       {/* CONTENT */}
       <div className="flex-1 grid grid-cols-12 overflow-hidden">
-        <div className="col-span-2 border-r border-slate-800 bg-surface-variant/30 flex flex-col p-2">
-          {!project ? (
-            <div className="mt-4 px-2">
-              <label className="block w-full py-2 text-center bg-primary hover:bg-primary-container rounded cursor-pointer text-sm font-medium transition-colors">
-                Open Folder
-                <input type="file" className="hidden" multiple onChange={handleDirectoryUpload} webkitdirectory="" directory="" />
-              </label>
-            </div>
-          ) : (
-            <div className="flex flex-col flex-1 overflow-hidden relative">
-              <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-800/50">
-                <span className="text-xs font-medium text-slate-400 truncate">{project.name}</span>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => {
-                      setContextMenu({ x: 0, y: 0, node: project.root });
-                      setShowNewFileModal(true);
-                    }}
-                    className="p-1 hover:bg-slate-800 rounded text-slate-500 hover:text-slate-300 transition-colors"
-                  >
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-                  </button>
-                  <button
-                    onClick={() => {
-                      const collapseAll = (node: FileNode): FileNode => ({ ...node, isOpen: false, children: node.children?.map(collapseAll) });
-                      setProject(p => p ? { ...p, root: collapseAll(p.root) } : null);
-                    }}
-                    className="p-1 hover:bg-slate-800 rounded text-slate-500 hover:text-slate-300 transition-colors"
-                  >
-                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-                  </button>
-                </div>
-              </div>
-              <div className="overflow-y-auto flex-1" onClick={() => setContextMenu(null)}>
-                <FileTree
-                  node={project.root}
-                  onSelect={handleFileSelect}
-                  selectedId={activeFile?.id}
-                  onContextMenu={(e, node) => setContextMenu({ x: e.clientX, y: e.clientY, node })}
-                  onMove={handleMove}
-                />
-              </div>
-              {contextMenu && (
-                <ContextMenu
-                  x={contextMenu.x}
-                  y={contextMenu.y}
-                  onClose={() => setContextMenu(null)}
-                  onNewFile={() => setShowNewFileModal(true)}
-                  onNewFolder={() => setShowNewFolderModal(true)}
-                  onRename={() => {
-                    setRenameInput(contextMenu.node.name);
-                    setShowRenameModal(true);
-                  }}
-                  onDelete={handleDeleteFile}
-                />
-              )}
-            </div>
-          )}
-        </div>
+        <Sidebar
+          project={project}
+          setProject={setProject}
+          activeFileId={activeFile?.id}
+          handleDirectoryUpload={handleDirectoryUpload}
+          handleFileSelect={handleFileSelect}
+          contextMenu={contextMenu}
+          setContextMenu={setContextMenu}
+          handleMove={handleMove}
+          onNewFile={() => setShowNewFileModal(true)}
+          onNewFolder={() => setShowNewFolderModal(true)}
+          onRename={() => {
+            if (contextMenu?.node) {
+              setRenameInput(contextMenu.node.name);
+              setShowRenameModal(true);
+            }
+          }}
+          onDelete={handleDeleteFile}
+        />
 
-        {/* EDITOR */}
-        <div className="col-span-7 flex flex-col bg-surface overflow-hidden relative">
-          {activeFile ? (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="h-9 border-b border-slate-800 flex items-center px-4 bg-surface-variant/10">
-                <span className="text-xs text-slate-400 font-mono">{activeFile.path}</span>
-                {isUnsaved && <span className="ml-2 w-2 h-2 rounded-full bg-primary" />}
-              </div>
-              <div className="flex-1 relative">
-                <EditorPane
-                  fileName={activeFile.name}
-                  content={editorContent}
-                  onChange={(val) => {
-                    setEditorContent(val || '');
-                    setIsUnsaved(true);
-                  }}
-                  language={activeFile.name.split('.').pop() || 'typescript'}
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-slate-600">
-              <div className="text-center">
-                <p className="mb-2">Select a file to edit</p>
-                <div className="text-sm opacity-50">⌘O to open file</div>
-              </div>
-            </div>
-          )}
-        </div>
+        <EditorArea
+          activeFile={activeFile}
+          editorContent={editorContent}
+          setEditorContent={(val) => {
+            setEditorContent(val);
+            setIsUnsaved(true);
+          }}
+          isUnsaved={isUnsaved}
+        />
 
-        {/* CHAT */}
-        <div className="col-span-3 border-l border-slate-800 bg-surface-variant/30 flex flex-col">
-          <div className="h-9 border-b border-slate-800 flex items-center px-4 bg-surface-variant/10 justify-between">
-            <span className="text-xs font-bold text-slate-400">GEMINI ASSISTANT</span>
-            {isChatLoading && (
-              <button onClick={handleStopGeneration} title="Stop Generation" className="text-red-400 hover:text-red-300">
-                <StopIcon className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map(m => (
-              <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                <div className={`max-w-[90%] p-3 rounded-lg text-sm ${m.role === 'user' ? 'bg-primary text-white' : 'bg-slate-800 text-slate-200'
-                  }`}>
-                  {m.role === 'user' ? m.content : (
-                    <div
-                      className="prose prose-invert prose-xs"
-                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(m.content) }}
-                    />
-                  )}
-                </div>
-              </div>
-            ))}
-            {isChatLoading && (
-              <div className="flex justify-center py-2">
-                <Spinner />
-              </div>
-            )}
-          </div>
-          <div className="p-3 border-t border-slate-800 bg-surface">
-            <div className="relative">
-              <textarea
-                value={inputMsg}
-                onChange={e => setInputMsg(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                placeholder="Ask Gemini..."
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 pr-10 text-sm focus:outline-none focus:border-primary resize-none h-24"
-              />
-              <button
-                onClick={handleSendMessage}
-                disabled={isChatLoading || !inputMsg.trim()}
-                className="absolute right-2 bottom-2 p-1.5 bg-primary text-white rounded-md hover:bg-primary-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                <SendIcon className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <ChatPanel
+          messages={messages}
+          inputMsg={inputMsg}
+          setInputMsg={setInputMsg}
+          isChatLoading={isChatLoading}
+          handleSendMessage={handleSendMessage}
+          handleStopGeneration={handleStopGeneration}
+        />
       </div>
 
       {/* SETTINGS MODAL */}

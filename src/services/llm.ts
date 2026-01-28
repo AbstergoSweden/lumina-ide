@@ -44,6 +44,30 @@ const executeTool = async (name: string, args: Record<string, unknown>, root: Fi
     }
 };
 
+interface ToolCall {
+    id: string;
+    function: {
+        name: string;
+        arguments: string;
+    };
+}
+
+interface ApiMessage {
+    role: string;
+    content: string | null;
+    tool_calls?: ToolCall[];
+    tool_call_id?: string;
+}
+
+interface ApiResponse {
+    choices: Array<{
+        message: {
+            content: string | null;
+            tool_calls?: ToolCall[];
+        };
+    }>;
+}
+
 /**
  * Sends a chat message to the active AI provider (Gemini, OpenAI, or Venice).
  * Handles tool execution loops (up to MAX_TOOL_TURNS) for agentic capabilities.
@@ -162,15 +186,6 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
             throw new Error(`${isVenice ? 'Venice' : 'OpenAI'} API Key is required. Please configure it in Settings.`);
         }
 
-        // Build messages array with proper role mapping
-        // OpenAI only accepts: system, user, assistant, tool
-        interface ApiMessage {
-            role: string;
-            content: string | null;
-            tool_calls?: unknown[];
-            tool_call_id?: string;
-        }
-
         const apiMessages: ApiMessage[] = [
             { role: 'system', content: systemPrompt },
             ...messages.map(m => {
@@ -179,7 +194,7 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
                 return {
                     role,
                     content: m.content,
-                    ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}),
+                    ...(m.tool_calls ? { tool_calls: m.tool_calls as ToolCall[] } : {}),
                     ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {})
                 };
             })
@@ -195,23 +210,6 @@ Be concise and helpful. Current Project: ${projectRoot ? projectRoot.name : 'Non
 
         if (isVenice) {
             payload.venice_parameters = { include_venice_system_prompt: true };
-        }
-
-        interface ToolCall {
-            id: string;
-            function: {
-                name: string;
-                arguments: string;
-            };
-        }
-
-        interface ApiResponse {
-            choices: Array<{
-                message: {
-                    content: string | null;
-                    tool_calls?: ToolCall[];
-                };
-            }>;
         }
 
         const doCall = async (p: Record<string, unknown>, signal?: AbortSignal): Promise<ApiResponse> => {

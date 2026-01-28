@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { safeIPC } from '../utils/ipc';
 import { FileNode, Project } from '../types';
 import { pushToast } from './useToast';
 
@@ -42,16 +43,17 @@ export const useProject = (_editorContent: string) => {
             // Desktop: only clear unsaved state if the disk write succeeds.
             if (window.electronAPI?.files && activeFile.path) {
                 const fullPath = `${project?.fsRootPath || project?.root.path || ''}/${activeFile.path}`.replace(/\/+/g, '/');
-                window.electronAPI.files.createFile(fullPath, localEditorContent)
-                    .then(res => {
+                safeIPC(window.electronAPI.files.createFile(fullPath, localEditorContent))
+                    .then(({ success, data: res, error }) => {
+                        if (!success) {
+                            pushToast(`System Error saving file: ${error}`, 'error');
+                            return;
+                        }
                         if (!res?.success) {
                             pushToast(`Failed to save file: ${res?.error || 'Unknown error'}`, 'error');
                             return;
                         }
                         setIsUnsaved(false);
-                    })
-                    .catch(() => {
-                        pushToast('Failed to save file.', 'error');
                     });
                 return;
             }
