@@ -52,14 +52,14 @@ jobs:
         run: ls -la release/
 
       - name: Upload DMG artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lumina-ide-macos-dmg
           path: release/*.dmg
           retention-days: 30
 
       - name: Upload ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lumina-ide-macos-zip
           path: release/*.zip
